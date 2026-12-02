@@ -159,3 +159,4 @@ kbd {
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, -50%) scale(.96); } }
 .panel.captured > :not(.capture-toast) { opacity: .3; transition: opacity 160ms ease; }
 @media (prefers-reduced-motion: reduce) { .capture-toast { animation: none; } }
+.capture-toast span.nothing { background: var(--uf-text-dim); }

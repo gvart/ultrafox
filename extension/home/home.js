@@ -135,3 +135,7 @@ async function initThemeHint() {
   await calendar.load();
   if (location.hash === '#graph') setView('graph');
 })();
+
+// Capture to Inbox: the context menu or ⌥⇧K used on this page (background can't inject a toast into extension pages).
+import { pageToast } from '../shared/toast.js';
+browser.runtime.onMessage.addListener((msg) => { if (msg?.type === 'capture-toast') pageToast(msg.text, msg.ok); });

@@ -189,13 +189,14 @@ let captured = false; // the panel stays up briefly; a second Enter must not cap
 async function capture(item) {
   if (captured) return;
   captured = true;
-  await browser.runtime.sendMessage({ type: 'capture', selection: item.id === 'capture-selection', originTabId: ORIGIN_TAB ?? undefined });
+  const ok = await browser.runtime.sendMessage({ type: 'capture', selection: item.id === 'capture-selection', originTabId: ORIGIN_TAB ?? undefined });
   const toast = document.createElement('div');
   toast.className = 'capture-toast';
   toast.setAttribute('role', 'status');
   const tick = document.createElement('span');
-  tick.textContent = '✓';
-  toast.append(tick, item.id === 'capture-selection' ? 'Selection captured to Inbox' : 'Captured to Inbox');
+  tick.textContent = ok ? '✓' : '!';
+  if (!ok) tick.className = 'nothing';
+  toast.append(tick, !ok ? 'Nothing to capture here' : item.id === 'capture-selection' ? 'Selection captured to Inbox' : 'Captured to Inbox');
   const panel = document.querySelector('.panel');
   panel.classList.add('captured');
   panel.append(toast);

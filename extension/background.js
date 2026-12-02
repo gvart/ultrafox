@@ -275,6 +275,7 @@ browser.runtime.onInstalled.addListener(() => applyBrowserTheme());
 import { createNote, saveNote } from './lib/store.js';
 import { normTitle } from './lib/wikilinks.js';
 import { INBOX_TITLE, buildEntry, insertEntry } from './lib/capture.js';
+import { pageToast } from './shared/toast.js';
 
 const CAPTURE_MENU = 'capture-to-inbox';
 
@@ -293,68 +294,41 @@ async function pageSelection(tabId) {
   } catch { return ''; }
 }
 
+// UltraFox's own pages (Home, settings) are never captured.
+const ownPage = (url) => !!url?.startsWith(browser.runtime.getURL(''));
+
 // One capture at a time, so two quick first captures don't create "Inbox" and "Inbox (2)".
+// Resolves to false when there was nothing to capture.
 let captureQueue = Promise.resolve();
 function captureToInbox({ url, title, selection }) {
+  if (ownPage(url)) return Promise.resolve(false);
   const run = captureQueue.then(async () => {
     const entry = buildEntry({ url, title, selection, date: new Date() });
     const inbox = (await listNotes()).find((n) => normTitle(n.title) === normTitle(INBOX_TITLE));
     if (inbox) await saveNote({ ...inbox, body: insertEntry(inbox.body, entry) });
     else await createNote(INBOX_TITLE, insertEntry('', entry));
+    return true;
   });
   captureQueue = run.catch(() => {});
   return run;
 }
 
 async function captureTab(tab, withSelection) {
-  const selection = withSelection ? await pageSelection(tab.id) : '';
-  await captureToInbox({ url: tab.url, title: tab.title, selection });
+  const selection = withSelection && !ownPage(tab.url) ? await pageSelection(tab.id) : '';
+  return captureToInbox({ url: tab.url, title: tab.title, selection });
 }
 
-// Small confirmation on the page itself (context menu and shortcut). Styled through CSSOM like overlay.js.
-function pageToast(text) {
-  const ID = 'ultrafox-capture-toast';
-  document.getElementById(ID)?.remove();
-  const dark = matchMedia('(prefers-color-scheme: dark)').matches;
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const el = document.createElement('div');
-  el.id = ID;
-  el.setAttribute('role', 'status');
-  const tick = document.createElement('span');
-  tick.textContent = '✓';
-  el.append(tick, document.createTextNode(text));
-  const set = (node, styles) => { for (const [k, v] of Object.entries(styles)) node.style.setProperty(k, v, 'important'); };
-  set(el, {
-    position: 'fixed', top: '18px', left: '50%', 'z-index': '2147483647', display: 'flex', 'align-items': 'center', gap: '8px',
-    margin: '0', padding: '8px 16px 8px 10px', 'border-radius': '999px', 'pointer-events': 'none',
-    font: '500 13px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif', 'letter-spacing': 'normal',
-    color: dark ? '#f2f3f7' : '#1d1f26',
-    background: dark ? 'rgba(36, 38, 46, 0.92)' : 'rgba(255, 255, 255, 0.94)',
-    border: `1px solid ${dark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)'}`,
-    'box-shadow': '0 10px 30px rgba(0, 0, 0, 0.18), 0 1px 3px rgba(0, 0, 0, 0.12)',
-    'backdrop-filter': 'blur(20px) saturate(1.6)',
-    opacity: '0', transform: still ? 'translateX(-50%)' : 'translate(-50%, -6px)',
-    transition: still ? 'none' : 'opacity 160ms ease, transform 160ms ease',
-  });
-  set(tick, {
-    display: 'grid', 'place-items': 'center', width: '18px', height: '18px', 'border-radius': '50%',
-    background: '#5b7cf0', color: '#fff', 'font-size': '11px', 'font-weight': '700',
-  });
-  (document.body || document.documentElement).appendChild(el);
-  requestAnimationFrame(() => requestAnimationFrame(() => set(el, { opacity: '1', transform: 'translateX(-50%)' })));
-  setTimeout(() => {
-    set(el, { opacity: '0' });
-    setTimeout(() => el.remove(), still ? 0 : 200);
-  }, 1500);
-}
-async function showPageToast(tabId, text) {
-  try { await browser.scripting.executeScript({ target: { tabId }, func: pageToast, args: [text] }); } catch { /* privileged page: no toast */ }
+// Feedback after a context-menu or shortcut capture. Home shows it itself (extension pages can't be scripted).
+async function showPageToast(tab, ok) {
+  const text = ok ? 'Captured to Inbox' : 'Nothing to capture here';
+  if (ownPage(tab.url)) return browser.tabs.sendMessage(tab.id, { type: 'capture-toast', text, ok }).catch(() => {});
+  try { await browser.scripting.executeScript({ target: { tabId: tab.id }, func: pageToast, args: [text, ok] }); } catch { /* privileged page: no toast */ }
 }
 
 browser.runtime.onMessage.addListener((msg, sender) => {
   const tabId = msg?.originTabId ?? sender.tab?.id;
   if (msg?.type === 'capture-has-selection') return pageSelection(tabId).then((s) => !!s.trim());
-  if (msg?.type === 'capture') return browser.tabs.get(tabId).then((tab) => captureTab(tab, !!msg.selection)).then(() => true);
+  if (msg?.type === 'capture') return browser.tabs.get(tabId).then((tab) => captureTab(tab, !!msg.selection));
   return undefined;
 });
 
@@ -362,17 +336,17 @@ browser.commands.onCommand.addListener(async (command) => {
   if (command !== 'capture-to-inbox') return;
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
   if (!tab) return;
-  await captureTab(tab, true);
-  showPageToast(tab.id, 'Captured to Inbox');
+  showPageToast(tab, await captureTab(tab, true));
 });
 
 // Right-clicking a link captures its target; otherwise the selection (as a quote) or the page.
 browser.menus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId !== CAPTURE_MENU || !tab) return;
-  if (info.linkUrl) await captureToInbox({ url: info.linkUrl, title: info.linkText || info.linkUrl, selection: '' });
-  else if (info.selectionText) await captureToInbox({ url: tab.url, title: tab.title, selection: (await pageSelection(tab.id)) || info.selectionText });
-  else await captureTab(tab, false);
-  showPageToast(tab.id, 'Captured to Inbox');
+  let ok;
+  if (info.linkUrl) ok = await captureToInbox({ url: info.linkUrl, title: info.linkText || info.linkUrl, selection: '' });
+  else if (info.selectionText && !ownPage(tab.url)) ok = await captureToInbox({ url: tab.url, title: tab.title, selection: (await pageSelection(tab.id)) || info.selectionText });
+  else ok = await captureTab(tab, false);
+  showPageToast(tab, ok);
 });
 
 async function createCaptureMenu() {
