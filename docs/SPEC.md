@@ -186,7 +186,7 @@ A glass dashboard over a wallpaper (gradient presets or the user's own image):
 Saves the current page, a link or the selected text to one running note titled **Inbox** (`lib/capture.js`, pure).
 - **Note:** found by normalised title, so a renamed or deleted Inbox is created again on the next capture. Newest entries go
   at the top, under the first line when that is a heading. Captures run one at a time, so two quick ones can't create "Inbox (2)".
-- **Entry:** `- [Page title](https://url) · 3 Dec 2026 14:05`, then, with a selection, each of its lines as a quoted paragraph
+- **Entry:** `- [Page title](https://url) · 3 Dec 14:05` (year only when not the current one), then, with a selection, each of its lines as a quoted paragraph
   (`> …`, separated by bare `>` lines, capped at 2000 characters). Brackets in titles become parentheses (the link syntax can't
   escape `]`), `(`, `)` and spaces in URLs are percent-encoded, and other Markdown in titles and quotes is backslash-escaped,
   so page text never becomes `[[links]]`, emphasis or headings. Pages that can't be linked (`about:`, extension pages) are

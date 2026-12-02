@@ -7,10 +7,11 @@ export const MAX_QUOTE = 2000;
 const MAX_TITLE = 200;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** "3 Dec 2026 14:05" (fixed English month names, local time). */
-export function formatStamp(d) {
+/** "3 Dec 14:05", with the year only when it isn't the current one (fixed English month names, local time). */
+export function formatStamp(d, now = new Date()) {
   const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const year = d.getFullYear() === now.getFullYear() ? '' : ` ${d.getFullYear()}`;
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}${year} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 // Backslash-escape what parseInline reads as markup, so page text never becomes [[links]] or emphasis.
@@ -19,7 +20,7 @@ const escapeInline = (s) => s.split(/(https?:\/\/[^\s<>]+)/).map((part, i) => (i
 
 /**
  * One Inbox entry:
- *   - [Page title](https://url) · 3 Dec 2026 14:05
+ *   - [Page title](https://url) · 3 Dec 14:05
  *   > selected text
  * `date` is a Date. Each line of the selection becomes its own quoted paragraph.
  */

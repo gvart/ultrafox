@@ -1,19 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildEntry, insertEntry, formatStamp, MAX_QUOTE } from '../../extension/lib/capture.js';
-import { parseMarkdown } from '../../extension/lib/markdown.js';
+import { parseMarkdown, toPlainText } from '../../extension/lib/markdown.js';
 import { extractLinks } from '../../extension/lib/wikilinks.js';
 
-const date = new Date(2026, 11, 3, 14, 5);
+const date = new Date(new Date().getFullYear(), 11, 3, 14, 5);
 const links = (nodes) => nodes.flatMap((n) => [...(n.type === 'link' || n.type === 'wikilink' ? [n] : []), ...links(n.children || [])]);
 const text = (nodes) => nodes.map((n) => n.text ?? text(n.children || [])).join('');
 
 test('capture: stamp and plain page entry', () => {
-  assert.equal(formatStamp(date), '3 Dec 2026 14:05');
+  assert.equal(formatStamp(date), '3 Dec 14:05');
+  assert.equal(formatStamp(new Date(2025, 0, 9, 8, 0), new Date(2026, 5, 1)), '9 Jan 2025 08:00');
   assert.equal(buildEntry({ url: 'https://example.com/a', title: '  Example\n page ', date }),
-    '- [Example page](https://example.com/a) · 3 Dec 2026 14:05');
+    '- [Example page](https://example.com/a) · 3 Dec 14:05');
   assert.equal(buildEntry({ url: 'https://example.com/', title: '', date }),
-    '- [example.com/](https://example.com/) · 3 Dec 2026 14:05');
+    '- [example.com/](https://example.com/) · 3 Dec 14:05');
 });
 
 test('capture: URLs in link text and quotes are not mangled by escapes', () => {
@@ -38,12 +39,18 @@ test('capture: ] ) [[ ]] and emphasis in titles and urls survive the parser as o
 
 test('capture: selection becomes quote paragraphs, escaped, line breaks kept', () => {
   const entry = buildEntry({ url: 'https://x.org', title: 'X', selection: '  # One [[Two]]\r\n\n\n- three_four_five  \n> five ', date });
-  assert.equal(entry, '- [X](https://x.org/) · 3 Dec 2026 14:05\n> \\# One \\[\\[Two\\]\\]\n>\n> \\- three\\_four\\_five\n>\n> \\> five');
+  assert.equal(entry, '- [X](https://x.org/) · 3 Dec 14:05\n> \\# One \\[\\[Two\\]\\]\n>\n> \\- three\\_four\\_five\n>\n> \\> five');
   const ast = parseMarkdown(entry);
   assert.deepEqual(ast.map((b) => b.type), ['list', 'quote']);
   assert.deepEqual(ast[1].children.map((b) => [b.type, text(b.children)]),
     [['paragraph', '# One [[Two]]'], ['paragraph', '- three_four_five'], ['paragraph', '> five']]);
   assert.deepEqual(extractLinks(entry), []);
+});
+
+test('capture: plain-text snippets show escaped characters without backslashes', () => {
+  assert.equal(toPlainText('a \\*b\\* snake\\_case \\[x\\] \\# \\\\ *em* `c`'), 'a *b* snake_case [x] # \\ em c');
+  const entry = buildEntry({ url: 'https://x.org', title: 'Fox [draft] *1*', selection: 'snake_case and *stars*', date });
+  assert.equal(toPlainText(entry), 'Fox (draft) *1* · 3 Dec 14:05 · snake_case and *stars*');
 });
 
 test('capture: long selections are capped', () => {
@@ -53,13 +60,13 @@ test('capture: long selections are capped', () => {
 });
 
 test('capture: privileged pages are written without a link', () => {
-  assert.equal(buildEntry({ url: 'about:config', title: 'Advanced Preferences', date }), '- Advanced Preferences · `about:config` · 3 Dec 2026 14:05');
-  assert.equal(buildEntry({ url: 'about:blank', title: '', date }), '- about:blank · 3 Dec 2026 14:05');
+  assert.equal(buildEntry({ url: 'about:config', title: 'Advanced Preferences', date }), '- Advanced Preferences · `about:config` · 3 Dec 14:05');
+  assert.equal(buildEntry({ url: 'about:blank', title: '', date }), '- about:blank · 3 Dec 14:05');
 });
 
 test('capture: insert into empty note, under a heading, newest first', () => {
-  const a = '- [A](https://a.org) · 1 Dec 2026 09:00';
-  const b = '- [B](https://b.org) · 2 Dec 2026 10:00\n> quote';
+  const a = '- [A](https://a.org) · 1 Dec 09:00';
+  const b = '- [B](https://b.org) · 2 Dec 10:00\n> quote';
   assert.equal(insertEntry('', a), `${a}\n`);
   assert.equal(insertEntry(insertEntry('', a), b), `${b}\n\n${a}\n`);
   assert.equal(insertEntry('\n# Inbox\nolder line\n', a), `# Inbox\n\n${a}\n\nolder line\n`);
