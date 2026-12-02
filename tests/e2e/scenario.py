@@ -66,6 +66,16 @@ m.js("const t=document.getElementById('note-title'); t.value='Lisbon trip'; t.di
 m.type('#note-editor', "Flights in March. Guide: [[Lisbon guide]], routes via [[Rome2Rio]]. Back to [[Welcome]].\n")
 time.sleep(0.8)
 m.js("location.hash=''; location.reload()"); time.sleep(1.5)
+early = {}
+early['"Finish the look" card shows on first visit'] = m.js("return !document.getElementById('theme-hint').hidden")
+chrome_shot('theme-hint')
+m.click('#theme-hint-done'); time.sleep(0.5)
+m.js("location.reload()"); time.sleep(1.5)
+early['"Done" keeps the card hidden after reload'] = m.js("return document.getElementById('theme-hint').hidden")
+m.ctx('chrome')
+early['add-on colours Firefox (browser.theme)'] = m.js("return document.documentElement.hasAttribute('lwtheme') && !!getComputedStyle(document.documentElement).getPropertyValue('--lwt-accent-color')")
+print('lwt accent:', m.js("return getComputedStyle(document.documentElement).getPropertyValue('--lwt-accent-color')"))
+m.ctx('content')
 m.click('#note-items li:last-child button'); time.sleep(0.6)  # Welcome (oldest)
 chrome_shot('home')
 # typing [[ shows suggestions
@@ -89,7 +99,7 @@ m.cmd("WebDriver:SwitchToFrame", {"element": list(m.find('#spotlight-frame').val
 m.js("const q=document.getElementById('q'); q.value=''; q.dispatchEvent(new Event('input'))")
 m.keys('s', 't', 'a', 'n', 'd'); time.sleep(1.0)
 print('event results:', m.js("return [...document.querySelectorAll('.group-header')].map(e=>e.textContent)"))
-checks = {}
+checks = dict(early)
 checks['event result offers Join call'] = m.js("return document.querySelector('.result[aria-selected=true] .hint')?.textContent") == 'Join call'
 m.cmd("WebDriver:SwitchToParentFrame")
 chrome_shot('spotlight-events')

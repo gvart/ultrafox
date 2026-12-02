@@ -129,3 +129,21 @@ test('shortHost keeps the readable registrable part', () => {
 test('toPlainText drops task checkboxes', () => {
   assert.equal(toPlainText('- [ ] Plan the [[Lisbon trip]]\n- [x] Install the theme'), 'Plan the Lisbon trip · Install the theme');
 });
+
+import { browserTheme, mix, INSTALL_COMMAND } from '../../extension/lib/browser-theme.js';
+test('browserTheme follows wallpaper, accent and OS scheme', () => {
+  const light = browserTheme({ wallpaper: 'dusk', accent: '#ff3366' }, false);
+  const dark = browserTheme({ wallpaper: 'dusk', accent: '#ff3366' }, true);
+  assert.equal(light.colors.frame, '#f6e9f2');
+  assert.equal(dark.colors.frame, '#15111a');
+  assert.equal(light.colors.tab_line, '#ff3366');
+  assert.deepEqual(light.properties, { color_scheme: 'system', content_color_scheme: 'system' });
+  // Unknown wallpaper and a bad accent fall back to safe values.
+  const odd = browserTheme({ wallpaper: 'custom', accent: 'javascript:1' }, false);
+  assert.equal(odd.colors.tab_line, '#7c9cff');
+  for (const v of Object.values(dark.colors)) assert.match(v, /^#[0-9a-f]{6}$/);
+});
+test('mix and install command', () => {
+  assert.equal(mix('#000000', '#ffffff', 0.5), '#808080');
+  assert.match(INSTALL_COMMAND, /^curl -fsSL https:\/\/raw\.githubusercontent\.com\/gvart\/ultrafox\/main\/scripts\/install\.sh \| bash$/);
+});

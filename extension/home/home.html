@@ -18,6 +18,17 @@
       <span>Search everything…</span>
       <kbd id="shortcut-hint">⌥K</kbd>
     </button>
+    <aside id="theme-hint" class="theme-hint" hidden aria-label="Finish the look">
+      <div class="theme-hint-text">
+        <strong>Finish the look.</strong> Bottom tabs and the glass frame need the UltraFox theme, which installs with one Terminal command:
+        <code id="theme-hint-cmd"></code>
+      </div>
+      <div class="theme-hint-actions">
+        <button type="button" id="theme-hint-copy" class="primary-btn">Copy command</button>
+        <a id="theme-hint-docs" target="_blank" rel="noopener">How it works</a>
+        <button type="button" id="theme-hint-done" class="link-btn">Done, hide this</button>
+      </div>
+    </aside>
   </header>
 
   <main id="dashboard" class="grid">
@@ -82,8 +93,8 @@
       </header>
       <div id="cal-grid" class="cal-grid" role="grid"></div>
       <div class="agenda-head"><h3 class="agenda-title" id="agenda-title">Next 7 days</h3><span id="feed-legend" class="feed-legend"></span></div>
-      <ol id="agenda" class="agenda scroll"></ol>
       <p id="cal-empty" class="hint-text" hidden>Add an iCal (ICS) link in <a href="#" data-open-settings>settings</a> to see your events.</p>
+      <ol id="agenda" class="agenda scroll"></ol>
     </section>
   </main>
 

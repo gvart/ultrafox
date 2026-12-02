@@ -10,6 +10,8 @@ export const DEFAULT_SETTINGS = {
   customWallpaper: null,  // data: URL
   accent: '#7c9cff',
   panels: { bookmarks: true, notes: true, calendar: true },
+  tintBrowser: true,       // colour Firefox's toolbars and tab strip to match (browser.theme)
+  themeHintDismissed: false, // the "Finish the look" card on Home
 };
 
 const NOTE_PREFIX = 'note:';

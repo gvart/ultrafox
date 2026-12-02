@@ -4,6 +4,7 @@ import { parseICS, expandEvents } from './lib/ics.js';
 import { safeHref, hostOf, findMeetingLink } from './lib/url.js';
 import { getSettings, listNotes, flatBookmarks, getFeedCache } from './lib/store.js';
 import { toPlainText } from './lib/markdown.js';
+import { browserTheme } from './lib/browser-theme.js';
 
 const HOME_URL = browser.runtime.getURL('home/home.html');
 const SPOTLIGHT_URL = browser.runtime.getURL('spotlight/spotlight.html');
@@ -45,7 +46,7 @@ const invalidate = (k) => () => { cache[k] = null; };
 for (const ev of ['onCreated', 'onRemoved', 'onChanged', 'onMoved']) browser.bookmarks[ev]?.addListener(invalidate('bookmarks'));
 browser.storage.onChanged.addListener((changes) => {
   if (Object.keys(changes).some((k) => k.startsWith('note:'))) cache.notes = null;
-  if (changes.settings) scheduleFeeds();
+  if (changes.settings) { scheduleFeeds(); applyBrowserTheme(); }
 });
 
 async function bookmarkItems() {
@@ -224,6 +225,7 @@ browser.runtime.onMessage.addListener((msg, sender) => {
       return openItem(msg.item, { originTabId, newTab: !!msg.newTab }).then(() => true);
     }
     case 'refresh-feeds': return refreshFeeds().then(() => true);
+    case 'apply-theme': return applyBrowserTheme(msg.dark).then(() => true);
   }
   return undefined;
 });
@@ -253,3 +255,16 @@ function scheduleFeeds() {
 browser.alarms.onAlarm.addListener((a) => { if (a.name === FEED_ALARM) refreshFeeds(); });
 browser.runtime.onStartup.addListener(scheduleFeeds);
 browser.runtime.onInstalled.addListener(scheduleFeeds);
+
+// ───────────── Firefox's own colours (browser.theme) ─────────────
+// Applied on startup and on settings changes; pages report OS light/dark switches (an event page can't watch them).
+let lastDark = null;
+async function applyBrowserTheme(dark) {
+  if (typeof dark === 'boolean') lastDark = dark;
+  const s = await getSettings();
+  if (!s.tintBrowser) return browser.theme.reset();
+  const isDark = lastDark ?? matchMedia('(prefers-color-scheme: dark)').matches;
+  return browser.theme.update(browserTheme(s, isDark));
+}
+browser.runtime.onStartup.addListener(() => applyBrowserTheme());
+browser.runtime.onInstalled.addListener(() => applyBrowserTheme());

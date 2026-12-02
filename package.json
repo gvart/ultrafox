@@ -1,6 +1,6 @@
 {
   "name": "ultrafox",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "A calm, Zen-like Firefox: glass UI, bottom tabs with groups, Spotlight search and an Obsidian-style home.",
   "license": "MIT",

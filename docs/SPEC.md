@@ -182,8 +182,18 @@ A glass dashboard over a wallpaper (gradient presets or the user's own image):
 - Results appear within 50 ms of a keystroke with 10k bookmarks and history entries (searches are debounced and cached per session).
 
 ## 6. Settings (`options_ui` page)
-Calendar feeds, wallpaper, accent colour, which home panels to show, notes export, import and backup (a JSON snapshot),
-a note about the shortcut, and a link to the theme installer on GitHub.
+Calendar feeds, wallpaper, accent colour, which home panels to show, whether to colour Firefox to match, notes export,
+import and backup (a JSON snapshot), a note about the shortcut, and the one-line theme installer with a Copy button.
+
+## 6.1 Firefox colours and theme onboarding
+- With the `theme` permission the add-on calls `theme.update()` with colours derived from the wallpaper preset and
+  accent (`lib/browser-theme.js`), in a light or dark variant matching the OS. `color_scheme` and `content_color_scheme`
+  are `"system"`, so Firefox and web pages keep following the OS rather than the theme's brightness. Applied on
+  startup and on settings changes; open UltraFox pages report OS light/dark switches, since an event page can't watch
+  them. Off → `theme.reset()`.
+- The userChrome.css theme can't ship through AMO. Home shows a dismissible "Finish the look" card with
+  `curl -fsSL …/scripts/install.sh | bash`; piped like that, the installer downloads the theme from the latest release,
+  defaults to the main profile, and offers to restart Firefox (macOS).
 
 ## 7. Repository and release
 

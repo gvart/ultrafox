@@ -2,9 +2,23 @@
 # UltraFox theme installer: copies theme/userChrome.css into a Firefox profile and adds
 # UltraFox prefs to user.js between markers. Never overwrites: an existing chrome/ is backed up.
 # Usage: scripts/install.sh [profile-dir]
+#    or: curl -fsSL https://raw.githubusercontent.com/gvart/ultrafox/main/scripts/install.sh | bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+RELEASE_ZIP="https://github.com/gvart/ultrafox/releases/latest/download/ultrafox-theme.zip"
+HAVE_TTY=0; { : </dev/tty; } 2>/dev/null && HAVE_TTY=1
+
+# Run from a checkout: use its theme/. Piped from curl: fetch the theme from the latest release.
+ROOT=""
+if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "$(dirname "${BASH_SOURCE[0]}")/../theme/userChrome.css" ]; then
+  ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+else
+  ROOT="$(mktemp -d)"; trap 'rm -rf "$ROOT"' EXIT
+  echo "Downloading the UltraFox theme…"
+  curl -fsSL "$RELEASE_ZIP" -o "$ROOT/theme.zip"
+  unzip -q "$ROOT/theme.zip" -d "$ROOT"
+  [ -f "$ROOT/theme/userChrome.css" ] || { echo "Download did not contain theme/userChrome.css" >&2; exit 1; }
+fi
 MARK_BEGIN="// >>> ultrafox"
 MARK_END="// <<< ultrafox"
 
@@ -30,16 +44,14 @@ pick_profile() {
   for p in "${paths[@]}"; do
     printf "  %d) %s%s\n" "$i" "$p" "$([ $i -eq $default ] && echo '  (default)')" >&2; i=$((i+1))
   done
-  read -r -p "Install into which profile? [$default] " choice </dev/tty
+  if [ "$HAVE_TTY" = 1 ]; then read -r -p "Install into which profile? [$default] " choice </dev/tty; else choice=""; fi
   choice="${choice:-$default}"
   [[ "$choice" =~ ^[0-9]+$ && $choice -lt ${#paths[@]} ]] || { echo "Invalid choice" >&2; exit 1; }
   local p="${paths[$choice]}"
   [[ "$p" = /* ]] && echo "$p" || echo "$root/$p"
 }
 
-if pgrep -xq firefox || pgrep -f "Firefox.app/Contents/MacOS/firefox" >/dev/null 2>&1; then
-  echo "Note: Firefox is running. Changes take effect after you restart it." >&2
-fi
+firefox_running() { pgrep -xq firefox || pgrep -f "Firefox.app/Contents/MacOS/firefox" >/dev/null 2>&1; }
 
 PROFILE="${1:-$(pick_profile)}"
 [ -d "$PROFILE" ] || { echo "Profile dir not found: $PROFILE" >&2; exit 1; }
@@ -69,4 +81,23 @@ awk -v b="$MARK_BEGIN" -v e="$MARK_END" '$0==b{skip=1;next} $0==e{skip=0;next} !
 } > "$USERJS"
 rm -f "$TMP"
 
-echo "Done. Start Firefox to see UltraFox. Undo with scripts/uninstall.sh \"$PROFILE\""
+echo "Done. Undo any time with:"
+echo "  curl -fsSL https://raw.githubusercontent.com/gvart/ultrafox/main/scripts/uninstall.sh | bash -s -- \"$PROFILE\""
+
+# The theme loads when Firefox starts: offer to restart it (macOS), otherwise just say so.
+if firefox_running; then
+  answer="n"
+  if [ "$(uname -s)" = Darwin ] && [ "$HAVE_TTY" = 1 ]; then
+    read -r -p "Restart Firefox now to apply it? Your tabs are restored. [Y/n] " answer </dev/tty
+    answer="${answer:-y}"
+  fi
+  if [[ "$answer" =~ ^[Yy] ]]; then
+    osascript -e 'quit app "Firefox"'
+    for _ in $(seq 1 50); do firefox_running || break; sleep 0.2; done
+    open -a Firefox
+  else
+    echo "Restart Firefox to see UltraFox."
+  fi
+else
+  echo "Start Firefox to see UltraFox."
+fi

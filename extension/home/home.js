@@ -1,5 +1,6 @@
 // Home page bootstrap: clock, wallpaper, panels, view switching, Spotlight overlay.
-import { getSettings } from '../lib/store.js';
+import { getSettings, saveSettings } from '../lib/store.js';
+import { INSTALL_COMMAND, INSTALL_DOCS } from '../lib/browser-theme.js';
 import { initBookmarks } from './bookmarks.js';
 import { initNotes } from './notes.js';
 import { initCalendar } from './calendar.js';
@@ -101,9 +102,34 @@ browser.commands?.getAll?.().then((cmds) => {
 
 browser.storage.onChanged.addListener((changes) => { if (changes.settings) applySettings(); });
 
+// Firefox's own colours follow the OS light/dark switch; the background can't watch it, so pages report it.
+const darkMq = matchMedia('(prefers-color-scheme: dark)');
+const reportScheme = () => browser.runtime.sendMessage({ type: 'apply-theme', dark: darkMq.matches }).catch(() => {});
+darkMq.addEventListener('change', reportScheme);
+
+// "Finish the look": the userChrome.css theme can't come from an add-on, so offer the one-line installer.
+async function initThemeHint() {
+  const s = await getSettings();
+  const card = $('theme-hint');
+  card.hidden = !!s.themeHintDismissed;
+  $('theme-hint-cmd').textContent = INSTALL_COMMAND;
+  $('theme-hint-docs').href = INSTALL_DOCS;
+  $('theme-hint-copy').addEventListener('click', async (e) => {
+    await navigator.clipboard.writeText(INSTALL_COMMAND);
+    e.target.textContent = 'Copied — paste it in Terminal';
+    setTimeout(() => { e.target.textContent = 'Copy command'; }, 3000);
+  });
+  $('theme-hint-done').addEventListener('click', async () => {
+    card.hidden = true;
+    await saveSettings({ themeHintDismissed: true });
+  });
+}
+
 // ── start ──
 (async () => {
   await applySettings();
+  reportScheme();
+  initThemeHint();
   await bookmarks.load();
   await notes.start(location.hash);
   await calendar.load();

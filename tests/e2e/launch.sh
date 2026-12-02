@@ -1,9 +1,9 @@
 #!/bin/bash
-# usage: launch.sh [dark]  — fresh profile with theme, Marionette on 2828
+# usage: [NO_THEME=1] launch.sh [dark]  — fresh profile (with the userChrome theme unless NO_THEME=1), Marionette on 2828
 R=$(cd "$(dirname "$0")/../.." && pwd)
 P=${TMPDIR:-/tmp}/ultrafox-e2e-profile; pkill -f ultrafox-e2e-profile; sleep 1; rm -rf $P; mkdir -p $P/chrome
 if lsof -iTCP:2828 -sTCP:LISTEN >/dev/null 2>&1; then echo "Port 2828 is taken by another Marionette Firefox; close it first." >&2; exit 1; fi
-cp $R/theme/userChrome.css $P/chrome/; cp $R/theme/user.js $P/user.js
+if [ -z "$NO_THEME" ]; then cp $R/theme/userChrome.css $P/chrome/; cp $R/theme/user.js $P/user.js; else touch $P/user.js; fi
 cat >> $P/user.js <<'P2'
 user_pref("browser.shell.checkDefaultBrowser", false);
 user_pref("browser.aboutwelcome.enabled", false);

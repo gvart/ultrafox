@@ -351,3 +351,21 @@ body:has(#spotlight-host[data-ready]) .search-trigger { visibility: hidden; }
 .agenda-head .agenda-title { flex: 1; }
 .feed-legend { display: flex; gap: 10px; font-size: 12px; color: var(--uf-text-dim); padding-right: 14px; }
 .feed-legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--c); margin-right: 5px; }
+
+/* ───────── "Finish the look" card ───────── */
+.theme-hint {
+  width: min(560px, 90vw); box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 12px 16px; border-radius: 14px; font-size: 13px; line-height: 1.5;
+  background: var(--uf-glass-strong); border: 1px solid var(--uf-glass-border); box-shadow: var(--uf-shadow);
+  backdrop-filter: blur(var(--uf-blur)) saturate(1.7);
+}
+.theme-hint[hidden] { display: none; }
+.theme-hint code { display: block; margin-top: 6px; padding: 6px 9px; border-radius: 8px; font: 11.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--uf-chip); white-space: pre-wrap; word-break: break-all; user-select: all; }
+.theme-hint-actions { display: flex; align-items: center; gap: 14px; }
+.theme-hint-actions a { color: var(--uf-accent-text); text-decoration: none; font-weight: 500; }
+.theme-hint .primary-btn { font: inherit; font-weight: 600; color: #fff; background: var(--uf-accent-strong); border: 0; border-radius: 8px; padding: 5px 12px; }
+.theme-hint .link-btn { font: inherit; color: var(--uf-text-dim); background: none; border: 0; padding: 0; margin-left: auto; }
+.theme-hint .link-btn:hover { color: var(--uf-text); }
+/* While the card is up, the dashboard gets a little less height. */
+body:has(#theme-hint:not([hidden])) .top { padding-bottom: 1.6vh; }

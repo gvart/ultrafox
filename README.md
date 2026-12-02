@@ -46,12 +46,22 @@ UltraFox has two parts. Firefox add-ons can't restyle the browser window itself,
 
 When you install it, Firefox asks whether to keep the new tab page and homepage that UltraFox sets. Choose **Keep**.
 
+The add-on also colours Firefox's toolbars and tab strip to match your wallpaper and accent (light and dark follow
+your system). Turn it off in *Settings → Look → Firefox*. The Home page shows a **Finish the look** card with the
+one-line theme installer below until you hide it.
+
 ### Theme (bottom tabs and glass frame)
+Firefox add-ons can't change the browser window, so this part installs with one command in Terminal (macOS and Linux):
 ```sh
-git clone https://github.com/gvart/ultrafox && cd ultrafox
-scripts/install.sh            # pick a profile; restart Firefox
-scripts/uninstall.sh <profile-dir>
+curl -fsSL https://raw.githubusercontent.com/gvart/ultrafox/main/scripts/install.sh | bash
 ```
+It downloads the theme from the latest release, asks which Firefox profile to use (your main one is the default),
+and offers to restart Firefox. Run it again to update. To remove it, run the uninstall command it prints, or:
+```sh
+curl -fsSL https://raw.githubusercontent.com/gvart/ultrafox/main/scripts/uninstall.sh | bash -s -- "<profile-dir>"
+```
+From a clone, `scripts/install.sh` and `scripts/uninstall.sh <profile-dir>` do the same with the local files.
+
 The installer never overwrites anything:
 - An existing `chrome/` folder is moved to `chrome.bak-<timestamp>`.
 - Its prefs go into `user.js` between `// >>> ultrafox` markers.

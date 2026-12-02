@@ -1,5 +1,6 @@
 import { getSettings, saveSettings, listNotes, importNotes, newId } from '../lib/store.js';
 import { createZip, safeFileName } from '../lib/zip.js';
+import { INSTALL_COMMAND, INSTALL_DOCS } from '../lib/browser-theme.js';
 
 const $ = (id) => document.getElementById(id);
 const IS_MAC = navigator.platform.startsWith('Mac');
@@ -164,6 +165,7 @@ async function renderLook() {
   }
   $('accent').value = s.accent;
   for (const cb of document.querySelectorAll('[data-panel]')) cb.checked = s.panels[cb.dataset.panel];
+  $('tint-browser').checked = s.tintBrowser !== false;
 }
 
 $('wallpaper-file').addEventListener('change', async (e) => {
@@ -179,6 +181,14 @@ $('wallpaper-file').addEventListener('change', async (e) => {
   renderLook();
 });
 $('accent').addEventListener('change', async (e) => { await saveSettings({ accent: e.target.value }); renderLook(); });
+$('tint-browser').addEventListener('change', (e) => saveSettings({ tintBrowser: e.target.checked }));
+$('install-cmd').textContent = INSTALL_COMMAND;
+$('install-docs').href = INSTALL_DOCS;
+$('copy-install').addEventListener('click', async (e) => {
+  await navigator.clipboard.writeText(INSTALL_COMMAND);
+  e.target.textContent = 'Copied';
+  setTimeout(() => { e.target.textContent = 'Copy'; }, 2500);
+});
 for (const cb of document.querySelectorAll('[data-panel]')) {
   cb.addEventListener('change', async () => {
     const { panels } = await getSettings();
