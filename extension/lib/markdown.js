@@ -95,12 +95,15 @@ export function parseInline(text) {
 /** Plain text of a note (for search and snippets). */
 export function toPlainText(src) {
   // One block (line) per segment, joined with " · " so lists and quotes don't run together.
+  // Escaped characters (\* \[ …) are parked in the Private Use Area so the markup stripping below leaves them alone.
   return src.replace(/```[\s\S]*?```/g, '\n').split('\n')
     .map((line) => line
       .replace(/^[ \t]*(?:[-*+][ \t]+(?:\[[ xX]\][ \t]+)?|\d+[.)][ \t]+|>[ \t]*|#{1,6}[ \t]+)/, '')
+      .replace(/\\([\\`*_[\]#~>-])/g, (_, c) => String.fromCharCode(0xE000 + c.charCodeAt(0)))
       .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, t, a) => a || t)
       .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-      .replace(/[*_`~#>]/g, ' ').replace(/\s+/g, ' ').trim())
+      .replace(/[*_`~#>]/g, ' ').replace(/\s+/g, ' ').trim()
+      .replace(/[-]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xE000)))
     .filter(Boolean).join(' · ');
 }
 
