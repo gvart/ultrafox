@@ -22,14 +22,18 @@ export function initCalendar() {
   const dowFmt = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
 
   async function load() {
-    ({ feeds } = await getSettings());
-    parsed = [];
+    // Build into locals and assign at the end: overlapping loads (several storage changes at once) must not
+    // push into the same array, or every event shows twice.
+    const { feeds: nextFeeds } = await getSettings();
+    const nextParsed = [];
     const errors = [];
-    for (const feed of feeds) {
+    for (const feed of nextFeeds) {
       const cache = await getFeedCache(feed.id);
       if (cache?.error) errors.push(`${feed.name}: ${cache.error}`);
-      parsed.push({ feed, events: cache?.events || [] });
+      nextParsed.push({ feed, events: cache?.events || [] });
     }
+    feeds = nextFeeds;
+    parsed = nextParsed;
     $('cal-warning').hidden = !errors.length;
     $('cal-warning').title = errors.length ? `Couldn’t refresh:\n${errors.join('\n')}\nShowing the last good copy.` : '';
     $('cal-empty').hidden = feeds.length > 0;
