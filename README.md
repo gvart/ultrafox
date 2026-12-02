@@ -1,11 +1,11 @@
-# UltraFox
+# <img src="docs/store/icon-128.png" width="40" align="top" alt=""> UltraFox
 
 A calm, Zen-like Firefox: glass UI, **tabs and tab groups at the bottom**, a **Spotlight-style search**
 over everything, and a **home page** that holds your notes, calendar and bookmarks, linked Obsidian-style.
 
 ![Home](docs/screenshots/home.png)
 
-| Spotlight | Graph (dark) | Home (dark) |
+| Spotlight | Graph | Home (dark) |
 |---|---|---|
 | ![Spotlight](docs/screenshots/spotlight.png) | ![Graph](docs/screenshots/graph.png) | ![Home, dark](docs/screenshots/home-dark.png) |
 
@@ -110,6 +110,10 @@ workflow by hand from the Actions tab.
 
 One-time setup: create API credentials at <https://addons.mozilla.org/developers/addon/api/key/> and store them as
 repository secrets `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` (`gh secret set AMO_JWT_ISSUER`, then the same for the secret).
+
+Listing images live in `docs/store/`: five 1280×800 screenshots and the icon as 128/256/512 px PNGs. AMO doesn't take
+screenshots through the API, so upload them once on the add-on's *Edit Product Page*. To recapture them:
+`STORE=1 python3 tests/e2e/scenario.py <outdir> [dark]` (1280×800 window, real sites in the tabs).
 
 The listing text, categories, license and reviewer notes come from `amo-metadata.json`. The summary states up front
 that UltraFox replaces the new tab page and homepage, as AMO policy requires. The source is plain ES modules with no

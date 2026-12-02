@@ -5,6 +5,7 @@ Playwright can't load Firefox extensions, so these tests drive a real Firefox ov
 ```sh
 python3 tests/e2e/scenario.py /tmp/ultrafox-shots          # light
 python3 tests/e2e/scenario.py /tmp/ultrafox-shots-dark dark
+STORE=1 python3 tests/e2e/scenario.py /tmp/ultrafox-store    # 1280×800, real sites in tabs (AMO listing images)
 ```
 
 What it does:

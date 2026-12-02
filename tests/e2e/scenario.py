@@ -4,6 +4,8 @@ import sys, time, os, subprocess
 from marionette import M
 
 OUT = sys.argv[1]; DARK = len(sys.argv) > 2 and sys.argv[2] == 'dark'
+# STORE=1: store-listing captures — 1280×800 window, real sites as tabs, no automation stripe.
+STORE = os.environ.get('STORE') == '1'
 os.makedirs(OUT, exist_ok=True)
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
@@ -14,6 +16,8 @@ server = subprocess.Popen([sys.executable, '-m', 'http.server', '8765', '--bind'
 ID = '{b874cd06-da92-4e0a-b85a-b79c6f8bf33f}'
 subprocess.run([os.path.join(HERE, 'launch.sh')] + (['dark'] if DARK else []), check=True)
 m = M()
+if STORE:
+    m.ctx('chrome'); m.cmd('WebDriver:SetWindowRect', {'width': 1280, 'height': 800}); m.ctx('content')
 m.install(EXT); time.sleep(1.5)
 
 def handles():
@@ -21,7 +25,9 @@ def handles():
 def to_tab(i):
     m.ctx('content'); m.cmd("WebDriver:SwitchToWindow", {"handle": handles()[i], "focus": True})
 def chrome_shot(name):
-    m.ctx('chrome'); m.shot(f'{OUT}/{name}.png'); m.ctx('content')
+    m.ctx('chrome')
+    if STORE: m.js("document.documentElement.removeAttribute('remotecontrol')")
+    m.shot(f'{OUT}/{name}.png'); m.ctx('content')
 
 m.ctx('chrome')
 print(m.js("""const done=arguments[arguments.length-1];(async()=>{
@@ -36,11 +42,14 @@ print(m.js("""const done=arguments[arguments.length-1];(async()=>{
  await ExtensionPermissions.add('"""+ID+"""',{permissions:[],origins:['http://127.0.0.1/*']},ext);
  done('seeded');})().catch(e=>done(String(e)));""", async_=True))
 base = m.js(f"return WebExtensionPolicy.getByID('{ID}').getURL('')")
+TAB_URLS = (['https://developer.mozilla.org/en-US/docs/Web/CSS/backdrop-filter', 'https://github.com/gvart/ultrafox', 'https://en.wikipedia.org/wiki/Zen']
+            if STORE else ['https://example.com/?docs', 'https://example.org/?pr', 'https://example.net/?read'])
+WEB_PAGE = 'https://en.wikipedia.org/wiki/Calm_technology?banner=none' if STORE else 'https://example.com'
 # real tabs + groups for the theme shot
 m.js("""const P=Services.scriptSecurityManager.getSystemPrincipal();
 const add=u=>gBrowser.addTab(u,{triggeringPrincipal:P});
-const a=[add('https://example.com/?docs'),add('https://example.org/?pr')]; gBrowser.addTabGroup(a,{label:'Work',color:'blue'});
-const b=[add('https://example.net/?read')]; gBrowser.addTabGroup(b,{label:'Read',color:'green'});""")
+const a=[add(W1),add(W2)]; gBrowser.addTabGroup(a,{label:'Work',color:'blue'});
+const b=[add(R1)]; gBrowser.addTabGroup(b,{label:'Read',color:'green'});""".replace('W1', repr(TAB_URLS[0])).replace('W2', repr(TAB_URLS[1])).replace('R1', repr(TAB_URLS[2])))
 time.sleep(1)
 
 # settings: add two feeds
@@ -103,6 +112,16 @@ checks = dict(early)
 checks['event result offers Join call'] = m.js("return document.querySelector('.result[aria-selected=true] .hint')?.textContent") == 'Join call'
 m.cmd("WebDriver:SwitchToParentFrame")
 chrome_shot('spotlight-events')
+# Several storage changes at once (settings save + feed refresh) must not double the agenda.
+m.js("return browser.storage.local.get('settings').then(({settings}) => Promise.all([0,1,2].map(i => browser.storage.local.set({ settings: { ...settings, _t: i } }))))"); time.sleep(1.2)
+checks['agenda has no duplicate events'] = m.js("""
+  let day = '', seen = new Set(), ok = true, n = 0;
+  for (const li of document.querySelectorAll('#agenda li')) {
+    const t = li.textContent.trim();
+    if (!/^\\d/.test(t)) { day = t; continue; }   // day heading
+    n++; const k = day + '|' + t; if (seen.has(k)) ok = false; seen.add(k);
+  }
+  return ok && n > 0;""")
 m.cmd("WebDriver:SwitchToFrame", {"element": list(m.find('#spotlight-frame').values())[0]})
 m.keys('\ue00a', '\ue014'); time.sleep(0.6)  # Alt+→
 checks['⌥→ moves scope to Tabs'] = m.js("return document.querySelector('.chips button[aria-pressed=true]')?.textContent") == 'Tabs'
@@ -127,7 +146,7 @@ checks['Today returns to this month'] = m.js("return document.getElementById('ca
 for k, v in checks.items(): print(('PASS ' if v else 'FAIL ') + k)
 
 # web page + real shortcut
-m.go('https://example.com'); time.sleep(1.5)
+m.go(WEB_PAGE); time.sleep(3 if STORE else 1.5)
 m.ctx('chrome'); m.keys('\ue00a', 'k'); time.sleep(2.5)  # Alt+K
 m.shot(f'{OUT}/spotlight-web.png'); m.ctx('content')
 print('overlay injected on web page:', m.js("return !!document.getElementById('ultrafox-spotlight-host')"))

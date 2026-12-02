@@ -80,7 +80,7 @@ code { font: 12.5px var(--uf-mono); background: var(--uf-chip); padding: 1px 5px
 .status { transition: opacity 400ms ease; }
 .status.fade { opacity: 0; }
 .row.secondary { margin-top: 10px; font-size: 13px; color: var(--uf-text-dim); gap: 6px; }
-.link-btn { border: 0; background: none; padding: 0; color: var(--uf-accent-text); font: inherit; cursor: pointer; }
+.link-btn { border: 0; background: none; padding: 0; color: var(--uf-accent-text); font: inherit; cursor: pointer; text-decoration: none; }
 .link-btn:hover { background: none; text-decoration: underline; }
 .swatches button { border: 2px solid transparent; outline: 1px solid color-mix(in srgb, var(--uf-text) 18%, transparent); outline-offset: -1px; }
 :focus-visible { outline: 2px solid var(--uf-accent-strong) !important; outline-offset: 2px !important; }
