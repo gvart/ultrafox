@@ -84,9 +84,18 @@
       <p>Spotlight opens with <kbd id="shortcut">⌥K</kbd>. Change it in <em>about:addons</em> → gear menu → <em>Manage Extension Shortcuts</em>.
         On the home page you can also press <kbd>/</kbd>.</p>
       <p>Tabs at the bottom and the glass browser frame come from the UltraFox <strong>theme</strong>. Firefox add-ons can’t
-        change the browser window, so it installs with one command in Terminal (macOS and Linux; it backs up anything it replaces):</p>
+        change the browser window, so it installs with one command in <span id="install-shell">Terminal</span> (it backs up anything it replaces):</p>
       <div class="cmd-row"><code id="install-cmd"></code><button type="button" id="copy-install">Copy</button></div>
       <p class="hint">Restart Firefox afterwards. <a id="install-docs" class="link-btn" target="_blank" rel="noopener">Details and uninstall</a></p>
+    </section>
+
+    <section class="card">
+      <h2>Right-click menus</h2>
+      <p>The UltraFox theme trims Firefox’s page and tab right-click menus to what you reach for, and hides the rest in
+        groups. To bring a group back, open <em>about:config</em>, search its name and set it to <strong>true</strong>;
+        it applies right away.</p>
+      <p class="hint">This only matters with the theme installed. Without it, Firefox shows its full menus.</p>
+      <ul id="menu-groups" class="menu-groups"></ul>
     </section>
   </main>
 </body>

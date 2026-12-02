@@ -1,6 +1,21 @@
 /** One-line installer for the userChrome.css theme (bottom tabs, glass frame), shown on Home and in Settings. */
 export const INSTALL_COMMAND = 'curl -fsSL https://raw.githubusercontent.com/gvart/ultrafox/main/scripts/install.sh | bash';
+export const INSTALL_COMMAND_POWERSHELL = 'irm https://raw.githubusercontent.com/gvart/ultrafox/main/scripts/install.ps1 | iex';
+/** The installer for an OS from runtime.getPlatformInfo(): PowerShell on Windows, Terminal elsewhere. */
+export const installFor = (os) => (os === 'win'
+  ? { command: INSTALL_COMMAND_POWERSHELL, shell: 'PowerShell' }
+  : { command: INSTALL_COMMAND, shell: 'Terminal' });
 export const INSTALL_DOCS = 'https://github.com/gvart/ultrafox#theme-bottom-tabs-and-glass-frame';
+
+/** Right-click menu items the theme hides, in groups that come back with a boolean pref (see userChrome.css). */
+export const MENU_GROUPS = [
+  { pref: 'ultrafox.menu.ai', title: 'AI', desc: 'Ask an AI chatbot, AI tab, Translate selection, Google Lens, link preview, Mini Window.' },
+  { pref: 'ultrafox.menu.send', title: 'Send to device', desc: 'Send the page, a link or an image to your phone; Email image.' },
+  { pref: 'ultrafox.menu.keyboard', title: 'Shortcut actions', desc: 'Back, Forward, Reload, Undo, Cut, Copy, Paste, Select All, Bookmark and Save page, Take Screenshot.' },
+  { pref: 'ultrafox.menu.page', title: 'Page extras', desc: 'Set as desktop background, This Frame, playback speed and loop, View selection source, text direction, Copy link to highlight.' },
+  { pref: 'ultrafox.menu.links', title: 'More link options', desc: 'Open link in this tab, a new window, a private window or a container; Save link; Copy clean link.' },
+  { pref: 'ultrafox.menu.tabs', title: 'Tab menu extras', desc: 'Bookmark, Move, Share, Send, Select all tabs, Reopen in container, Close duplicates, Reopen closed tab, AI.' },
+];
 
 // Colours for Firefox's own UI (browser.theme), derived from the chosen wallpaper and accent. Pure module.
 

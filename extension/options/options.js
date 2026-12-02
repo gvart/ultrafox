@@ -1,6 +1,6 @@
 import { getSettings, saveSettings, listNotes, importNotes, newId } from '../lib/store.js';
 import { createZip, safeFileName } from '../lib/zip.js';
-import { INSTALL_COMMAND, INSTALL_DOCS } from '../lib/browser-theme.js';
+import { installFor, INSTALL_DOCS, MENU_GROUPS } from '../lib/browser-theme.js';
 
 const $ = (id) => document.getElementById(id);
 const IS_MAC = navigator.platform.startsWith('Mac');
@@ -182,13 +182,36 @@ $('wallpaper-file').addEventListener('change', async (e) => {
 });
 $('accent').addEventListener('change', async (e) => { await saveSettings({ accent: e.target.value }); renderLook(); });
 $('tint-browser').addEventListener('change', (e) => saveSettings({ tintBrowser: e.target.checked }));
-$('install-cmd').textContent = INSTALL_COMMAND;
+browser.runtime.getPlatformInfo().then(({ os }) => {
+  const { command, shell } = installFor(os);
+  $('install-cmd').textContent = command;
+  $('install-shell').textContent = shell;
+});
 $('install-docs').href = INSTALL_DOCS;
 $('copy-install').addEventListener('click', async (e) => {
-  await navigator.clipboard.writeText(INSTALL_COMMAND);
+  await navigator.clipboard.writeText($('install-cmd').textContent);
   e.target.textContent = 'Copied';
   setTimeout(() => { e.target.textContent = 'Copy'; }, 2500);
 });
+// Right-click menu groups the theme hides: each comes back with a pref the add-on can't set itself.
+for (const g of MENU_GROUPS) {
+  const li = document.createElement('li');
+  const text = document.createElement('div');
+  text.className = 'meta';
+  const b = document.createElement('b'); b.textContent = g.title;
+  const small = document.createElement('small'); small.textContent = g.desc;
+  text.append(b, small);
+  const code = document.createElement('code'); code.textContent = g.pref;
+  const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = 'Copy';
+  btn.setAttribute('aria-label', `Copy ${g.pref}`);
+  btn.addEventListener('click', async () => {
+    await navigator.clipboard.writeText(g.pref);
+    btn.textContent = 'Copied';
+    setTimeout(() => { btn.textContent = 'Copy'; }, 2500);
+  });
+  li.append(text, code, btn);
+  $('menu-groups').append(li);
+}
 for (const cb of document.querySelectorAll('[data-panel]')) {
   cb.addEventListener('change', async () => {
     const { panels } = await getSettings();
