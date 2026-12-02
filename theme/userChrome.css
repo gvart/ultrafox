@@ -154,112 +154,50 @@
   border-radius: var(--uf-radius) !important;
 }
 
-/* ───────────────────────── Tabs at the bottom ───────────────────────── */
-:root:not([chromehidden~="toolbar"], [inDOMFullscreen], [customizing]) #browser {
-  margin-bottom: var(--uf-tabbar-height) !important;
+/* ───────────────────────── Split view ─────────────────────────
+   Two page cards with the frame's gap between them; the active one wears a thin accent ring. */
+#tabbrowser-tabpanels[splitview] .split-view-panel.split-view-panel-active {
+  margin: 0 !important;
 }
-:root:not([chromehidden~="toolbar"], [inDOMFullscreen], [customizing]) #TabsToolbar {
-  position: fixed !important;
-  inset: auto 0 0 0 !important;
-  height: var(--uf-tabbar-height) !important;
-  z-index: 10 !important;
-  padding: 0 var(--uf-gap) 6px !important;
-  background: transparent !important;
-}
-:root[inDOMFullscreen] #TabsToolbar {
-  display: none !important;
-}
-
-/* The strip itself: one floating glass shelf */
-#TabsToolbar-customization-target {
-  background: var(--uf-glass) !important;
-  border: 1px solid var(--uf-glass-border) !important;
-  border-radius: calc(var(--uf-radius) + 2px) !important;
-  box-shadow: var(--uf-shadow) !important;
-  backdrop-filter: blur(var(--uf-blur)) saturate(1.6) !important;
-  padding: 0 4px !important;
-  align-items: center !important;
-}
-#TabsToolbar .toolbar-items {
-  align-items: stretch !important;
-}
-#tabbrowser-tabs {
-  border-inline-start: none !important;
-  padding-inline-start: 0 !important;
-  --tab-min-height: 30px;
-  --tab-block-margin: 4px;
-}
-
-/* Individual tabs: soft pills, selected one lifts; compact width like a dock */
-.tabbrowser-tab {
-  color: var(--uf-text) !important;
-}
-.tabbrowser-tab:not([pinned]) {
-  max-width: 210px !important;
-}
-.tabbrowser-tab .tab-label {
-  font-size: 12px !important;
-}
-/* Pages without a favicon still get an icon slot */
-.tabbrowser-tab:not([image], [busy], [pinned]) .tab-content::before {
-  content: "";
-  flex: none;
-  width: 16px;
-  height: 16px;
-  margin-inline-end: 6px;
-  background: url("chrome://global/skin/icons/defaultFavicon.svg") center / 16px no-repeat;
-  -moz-context-properties: fill;
-  fill: currentColor;
-  opacity: 0.55;
-}
-.tabbrowser-tab .tab-background {
-  border-radius: 9px !important;
-  background: transparent !important;
-  box-shadow: none !important;
+#tabbrowser-tabpanels[splitview] .split-view-panel > .browserContainer {
+  border: none !important;
+  border-radius: var(--uf-radius) !important;
   outline: none !important;
 }
-.tabbrowser-tab:hover > .tab-stack > .tab-background:not([selected]) {
-  background: color-mix(in srgb, var(--uf-text) 7%, transparent) !important;
+#tabbrowser-tabpanels[splitview] .split-view-panel.deck-selected {
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--lwt-tab-line-color, var(--uf-accent)) 60%, transparent), var(--uf-shadow) !important;
 }
-.tabbrowser-tab[selected] .tab-background,
-.tabbrowser-tab[multiselected] .tab-background {
-  background: rgba(255, 255, 255, 0.92) !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.10), 0 2px 10px rgba(0, 0, 0, 0.10) !important;
-}
-.tabbrowser-tab:not([pinned]) .tab-close-button {
-  opacity: 0;
-  transition: opacity 120ms;
-}
-.tabbrowser-tab:hover .tab-close-button,
-.tabbrowser-tab[selected] .tab-close-button {
-  opacity: 0.7;
-}
-
-/* Tab groups: identity lives in the label chip and Firefox's group underline; tabs stay quiet. */
-.tab-group-label {
-  border-radius: 8px !important;
-}
-/* Group labels: tinted chip with coloured text — quieter than the selected tab */
-.tab-group-label {
-  background-color: color-mix(in srgb, var(--tab-group-color) 22%, transparent) !important;
-  color: color-mix(in srgb, var(--tab-group-color) 80%, var(--uf-text)) !important;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tab-group-color) 35%, transparent) !important;
-}
-tab-group[collapsed] .tab-group-label {
-  background-color: var(--tab-group-color) !important;
-  color: var(--tab-group-color-invert) !important;
-}
-@media (prefers-color-scheme: dark) {
-  .tab-group-label {
-    color: color-mix(in srgb, var(--tab-group-color) 75%, #fff) !important;
+#tabbrowser-tabpanels[splitview] .split-view-splitter {
+  width: var(--uf-gap) !important;
+  margin: 0 !important;
+  background: transparent !important;
+  align-items: center;
+  justify-content: center;
+  &::before {
+    content: "";
+    width: 3px;
+    height: 36px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--uf-text) 30%, transparent);
+    opacity: 0;
+    transition: opacity 160ms ease;
   }
-  .tabbrowser-tab[selected] .tab-background {
-    background: rgba(255, 255, 255, 0.17) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 6px rgba(0, 0, 0, 0.35) !important;
+  &:is(:hover, [state="dragging"])::before {
+    opacity: 1;
   }
 }
-tab-group .tab-group-line {
-  border-radius: 2px !important;
+/* The pair in the tab strip: one soft chip holding both tabs */
+#tabbrowser-tabs tab-split-view-wrapper {
+  background: color-mix(in srgb, var(--uf-text) 6%, transparent) !important;
+  border-radius: 11px !important;
+  outline: none !important;
+  max-width: 360px !important;  /* two tabs' worth, not one */
+  &[hasactivetab] {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lwt-tab-line-color, var(--uf-accent)) 40%, transparent);
+  }
+  .tab-background {
+    border-radius: 8px !important;
+  }
 }
 
 /* ───────────────────────── Right-click menus ─────────────────────────
@@ -267,7 +205,7 @@ tab-group .tab-group-line {
    widget.macos.native-context-menus=false (user.js): native menus ignore userChrome.css. */
 :is(#contentAreaContextMenu, #tabContextMenu) {
   --uf-menu-accent: var(--lwt-tab-line-color, var(--uf-accent));  /* the add-on's accent when it colours Firefox */
-  --panel-background-color: rgba(255, 255, 255, 0.78);
+  --panel-background-color: rgba(255, 255, 255, 0.86);
   --panel-text-color: var(--uf-text);
   --panel-border-color: rgba(20, 20, 50, 0.10);
   --panel-border-radius: 12px;
@@ -283,7 +221,7 @@ tab-group .tab-group-line {
 }
 @media (prefers-color-scheme: dark) {
   :is(#contentAreaContextMenu, #tabContextMenu) {
-    --panel-background-color: rgba(40, 40, 58, 0.80);
+    --panel-background-color: rgba(38, 38, 54, 0.86);
     --panel-border-color: rgba(255, 255, 255, 0.10);
     --panel-separator-color: rgba(255, 255, 255, 0.08);
     --uf-menu-dim: rgba(236, 236, 244, 0.55);
@@ -431,3 +369,114 @@ tab-group .tab-group-line {
     display: none !important;
   }
 }
+
+
+/* ───────────────────────── Tabs at the bottom ───────────────────────── */
+:root:not([chromehidden~="toolbar"], [inDOMFullscreen], [customizing]) #browser {
+  margin-bottom: var(--uf-tabbar-height) !important;
+}
+:root:not([chromehidden~="toolbar"], [inDOMFullscreen], [customizing]) #TabsToolbar {
+  position: fixed !important;
+  inset: auto 0 0 0 !important;
+  height: var(--uf-tabbar-height) !important;
+  z-index: 10 !important;
+  padding: 0 var(--uf-gap) 6px !important;
+  background: transparent !important;
+}
+:root[inDOMFullscreen] #TabsToolbar {
+  display: none !important;
+}
+
+/* The strip itself: one floating glass shelf */
+#TabsToolbar-customization-target {
+  background: var(--uf-glass) !important;
+  border: 1px solid var(--uf-glass-border) !important;
+  border-radius: calc(var(--uf-radius) + 2px) !important;
+  box-shadow: var(--uf-shadow) !important;
+  backdrop-filter: blur(var(--uf-blur)) saturate(1.6) !important;
+  padding: 0 4px !important;
+  align-items: center !important;
+}
+#TabsToolbar .toolbar-items {
+  align-items: stretch !important;
+}
+#tabbrowser-tabs {
+  border-inline-start: none !important;
+  padding-inline-start: 0 !important;
+  --tab-min-height: 30px;
+  --tab-block-margin: 4px;
+}
+
+/* Individual tabs: soft pills, selected one lifts; compact width like a dock */
+.tabbrowser-tab {
+  color: var(--uf-text) !important;
+}
+.tabbrowser-tab:not([pinned]) {
+  max-width: 210px !important;
+}
+.tabbrowser-tab .tab-label {
+  font-size: 12px !important;
+}
+/* Pages without a favicon still get an icon slot */
+.tabbrowser-tab:not([image], [busy], [pinned]) .tab-content::before {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-inline-end: 6px;
+  background: url("chrome://global/skin/icons/defaultFavicon.svg") center / 16px no-repeat;
+  -moz-context-properties: fill;
+  fill: currentColor;
+  opacity: 0.55;
+}
+.tabbrowser-tab .tab-background {
+  border-radius: 9px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+.tabbrowser-tab:hover > .tab-stack > .tab-background:not([selected]) {
+  background: color-mix(in srgb, var(--uf-text) 7%, transparent) !important;
+}
+.tabbrowser-tab[selected] .tab-background,
+.tabbrowser-tab[multiselected] .tab-background {
+  background: rgba(255, 255, 255, 0.92) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.10), 0 2px 10px rgba(0, 0, 0, 0.10) !important;
+}
+.tabbrowser-tab:not([pinned]) .tab-close-button {
+  opacity: 0;
+  transition: opacity 120ms;
+}
+.tabbrowser-tab:hover .tab-close-button,
+.tabbrowser-tab[selected] .tab-close-button {
+  opacity: 0.7;
+}
+
+/* Tab groups: identity lives in the label chip and Firefox's group underline; tabs stay quiet. */
+.tab-group-label {
+  border-radius: 8px !important;
+}
+/* Group labels: tinted chip with coloured text — quieter than the selected tab */
+.tab-group-label {
+  background-color: color-mix(in srgb, var(--tab-group-color) 22%, transparent) !important;
+  color: color-mix(in srgb, var(--tab-group-color) 80%, var(--uf-text)) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tab-group-color) 35%, transparent) !important;
+}
+tab-group[collapsed] .tab-group-label {
+  background-color: var(--tab-group-color) !important;
+  color: var(--tab-group-color-invert) !important;
+}
+@media (prefers-color-scheme: dark) {
+  .tab-group-label {
+    color: color-mix(in srgb, var(--tab-group-color) 75%, #fff) !important;
+  }
+  .tabbrowser-tab[selected] .tab-background {
+    background: rgba(255, 255, 255, 0.17) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 6px rgba(0, 0, 0, 0.35) !important;
+  }
+}
+tab-group .tab-group-line {
+  border-radius: 2px !important;
+}
+
+/* Tab context menus / group panels open upward naturally; nothing to do. */

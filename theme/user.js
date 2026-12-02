@@ -9,4 +9,7 @@ user_pref("browser.uidensity", 1);
 user_pref("browser.compactmode.show", true);
 user_pref("extensions.pocket.enabled", false);
 user_pref("browser.tabs.firefox-view", false);
+// Firefox-drawn right-click menus on macOS, so the theme can style them (native ones ignore userChrome.css).
 user_pref("widget.macos.native-context-menus", false);
+// Closing a workspace's last visible tab must not close the window (and its hidden tabs).
+user_pref("browser.tabs.closeWindowWithLastTab", false);
