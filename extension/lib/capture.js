@@ -45,10 +45,13 @@ export function buildEntry({ url = '', title = '', selection = '', date }) {
   return lines.join('\n');
 }
 
-/** Insert an entry at the top of a body: under the first line if that is a heading, else first. */
+/**
+ * Insert an entry at the top of a body: under the first line if that is a heading, else first.
+ * Only the top changes, so it merges cleanly with typing further down (see lib/merge.js).
+ */
 export function insertEntry(body, entry) {
   const m = /^\s*#{1,6}[ \t][^\n]*(\n|$)/.exec(body);
   const head = m ? m[0].trim() + '\n\n' : '';
-  const rest = body.slice(m ? m[0].length : 0).replace(/^(\s*\n)+/, '').trimEnd();
-  return head + entry + '\n' + (rest ? '\n' + rest + '\n' : '');
+  const rest = body.slice(m ? m[0].length : 0).replace(/^(\s*\n)+/, '');
+  return head + entry + '\n' + (rest.trim() ? '\n' + rest : '');
 }
