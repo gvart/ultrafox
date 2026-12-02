@@ -166,7 +166,7 @@ function setFilter(prefix) {
 async function runSearch() {
   const my = ++seq;
   updateScope();
-  const res = await browser.runtime.sendMessage({ type: 'search', q: $q.value, originTabId: ORIGIN_TAB ?? undefined });
+  const res = await browser.runtime.sendMessage({ type: 'search', q: $q.value, originTabId: ORIGIN_TAB ?? undefined, hasSelection: await hasSelection });
   if (my !== seq) return; // a newer keystroke won
   results = res || [];
   selected = 0;
@@ -176,8 +176,27 @@ async function runSearch() {
 async function open(i, newTab) {
   const item = visualOrder()[i];
   if (!item) return;
+  if (item.kind === 'action' && item.id.startsWith('capture-')) return capture(item);
   await browser.runtime.sendMessage({ type: 'open', item, newTab, originTabId: ORIGIN_TAB ?? undefined });
   close();
+}
+
+// ───────────── Capture to Inbox ─────────────
+// Asked once per open: offer "Capture selection" only when the page has selected text.
+const hasSelection = browser.runtime.sendMessage({ type: 'capture-has-selection', originTabId: ORIGIN_TAB ?? undefined }).catch(() => false);
+
+async function capture(item) {
+  await browser.runtime.sendMessage({ type: 'capture', selection: item.id === 'capture-selection', originTabId: ORIGIN_TAB ?? undefined });
+  const toast = document.createElement('div');
+  toast.className = 'capture-toast';
+  toast.setAttribute('role', 'status');
+  const tick = document.createElement('span');
+  tick.textContent = '✓';
+  toast.append(tick, item.id === 'capture-selection' ? 'Selection captured to Inbox' : 'Captured to Inbox');
+  const panel = document.querySelector('.panel');
+  panel.classList.add('captured');
+  panel.append(toast);
+  setTimeout(close, 1100);
 }
 
 function cycleFilter(dir) {
