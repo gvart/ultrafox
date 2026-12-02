@@ -14,7 +14,8 @@ export function formatStamp(d) {
 }
 
 // Backslash-escape what parseInline reads as markup, so page text never becomes [[links]] or emphasis.
-const escapeInline = (s) => s.replace(/[\\`*_[\]~]/g, '\\$&');
+// Bare URLs stay as they are: the parser autolinks them and would keep the backslashes.
+const escapeInline = (s) => s.split(/(https?:\/\/[^\s<>]+)/).map((part, i) => (i % 2 ? part : part.replace(/[\\`*_[\]~]/g, '\\$&'))).join('');
 
 /**
  * One Inbox entry:
@@ -23,10 +24,12 @@ const escapeInline = (s) => s.replace(/[\\`*_[\]~]/g, '\\$&');
  * `date` is a Date. Each line of the selection becomes its own quoted paragraph.
  */
 export function buildEntry({ url = '', title = '', selection = '', date }) {
-  // The link rule stops at the first "]" even when escaped, so brackets in titles become parentheses.
-  let name = title.replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE) || url;
-  name = escapeInline(name.replace(/\[/g, '(').replace(/\]/g, ')'));
   const href = safeHref(url);
+  // The link rule stops at the first "]" even when escaped, so brackets in titles become parentheses.
+  // Inside link text a URL would autolink again, so linked titles drop the scheme ("x.org/a_b").
+  let name = title.replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE) || url;
+  if (href) name = name.replace(/\bhttps?:\/\//g, '');
+  name = escapeInline(name.replace(/\[/g, '(').replace(/\]/g, ')'));
   const head = href
     ? `[${name}](${href.replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/\s/g, '%20')})`
     : `${name}${url && name !== escapeInline(url) ? ` · \`${url.replace(/`/g, '')}\`` : ''}`; // about:, moz-extension: … don't render as links

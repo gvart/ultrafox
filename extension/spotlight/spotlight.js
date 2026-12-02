@@ -185,7 +185,10 @@ async function open(i, newTab) {
 // Asked once per open: offer "Capture selection" only when the page has selected text.
 const hasSelection = browser.runtime.sendMessage({ type: 'capture-has-selection', originTabId: ORIGIN_TAB ?? undefined }).catch(() => false);
 
+let captured = false; // the panel stays up briefly; a second Enter must not capture twice
 async function capture(item) {
+  if (captured) return;
+  captured = true;
   await browser.runtime.sendMessage({ type: 'capture', selection: item.id === 'capture-selection', originTabId: ORIGIN_TAB ?? undefined });
   const toast = document.createElement('div');
   toast.className = 'capture-toast';

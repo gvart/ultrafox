@@ -13,7 +13,16 @@ test('capture: stamp and plain page entry', () => {
   assert.equal(buildEntry({ url: 'https://example.com/a', title: '  Example\n page ', date }),
     '- [Example page](https://example.com/a) · 3 Dec 2026 14:05');
   assert.equal(buildEntry({ url: 'https://example.com/', title: '', date }),
-    '- [https://example.com/](https://example.com/) · 3 Dec 2026 14:05');
+    '- [example.com/](https://example.com/) · 3 Dec 2026 14:05');
+});
+
+test('capture: URLs in link text and quotes are not mangled by escapes', () => {
+  const titled = parseMarkdown(buildEntry({ url: 'https://x.org/a_b', title: 'https://x.org/a_b', date }));
+  const found = links(titled[0].items[0].children);
+  assert.deepEqual(found.map((l) => [l.href, text(l.children)]), [['https://x.org/a_b', 'x.org/a_b']]);
+  const quoted = parseMarkdown(buildEntry({ url: 'https://x.org', title: 'T', selection: 'see https://x.org/a_b and snake_case', date }));
+  assert.deepEqual(links(quoted[1].children).map((l) => l.href), ['https://x.org/a_b']);
+  assert.equal(text(quoted[1].children), 'see https://x.org/a_b and snake_case');
 });
 
 test('capture: ] ) [[ ]] and emphasis in titles and urls survive the parser as one link', () => {
