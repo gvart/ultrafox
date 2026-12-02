@@ -1,0 +1,77 @@
+extension/manifest.json
+  s_e513e924d7e74b::t_78d73e04c51608 55-60
+  s_e513e924d7e74b::t_3b986287d7fb9f 37-39
+  s_e513e924d7e74b::t_cee35709cc7a9d 68-77
+tests/e2e/tabs.py
+  s_e513e924d7e74b::t_e06588ac9ba747 153-158
+  s_e513e924d7e74b::t_1b42f0563f2d7f 44,109-110,115,138,140
+  s_e513e924d7e74b::t_9cb9089c32cb54 72-73,77
+  s_e513e924d7e74b::t_2a15a10bdaed08 33-35
+  s_e513e924d7e74b::t_acc588ec72feb3 147,150
+  s_e513e924d7e74b::t_15f93260b58715 86-89,91-98
+  s_e513e924d7e74b::t_c0930fb74d3d03 1-32,39-43,45-71,74-76,80-82,99-108,111-114,116-137,139,141-146,148-149,151-152,159
+  s_e513e924d7e74b::t_868edd05e2c0cd 36-38,79
+  s_e513e924d7e74b::t_885d9cb1e9edbc 78
+  s_e513e924d7e74b::t_e4861ce6fa0b65 83-85,90
+extension/lib/workspaces.js
+  s_e513e924d7e74b::t_9ec8af58b53989 1-230
+extension/options/options.html
+  s_e513e924d7e74b::t_1b2e424ec3afa1 66-76
+extension/workspaces/popup.css
+  s_e513e924d7e74b::t_fe918694edbbd9 1-41,43-56
+  s_e513e924d7e74b::t_8dde234810a386 42
+docs/SPEC.md
+  s_e513e924d7e74b::t_2bd9ae0fb49e75 82,178,198-222
+  s_e513e924d7e74b::t_dc4c2822eff6c9 223
+extension/spotlight/spotlight.html
+  s_e513e924d7e74b::t_d6ee51b49adffe 27
+  s_e513e924d7e74b::t_b4892558be50b4 33
+tests/e2e/launch.sh
+  s_e513e924d7e74b::t_f644f90ada7cbb 2-3,5-7,16
+extension/spotlight/spotlight.js
+  s_e513e924d7e74b::t_d6ee51b49adffe 14,16,21,107-109,127,151
+tests/e2e/README.md
+  s_e513e924d7e74b::t_2bd9ae0fb49e75 22-29
+extension/workspaces/popup.html
+  s_e513e924d7e74b::t_6491ca8db8f365 1-18
+extension/workspaces/popup.js
+  s_e513e924d7e74b::t_67c8ad6e6f627c 1-6,8-16,18-41,43-67
+  s_e513e924d7e74b::t_2d287bd12d86dc 7,17,42
+extension/options/options.css
+  s_e513e924d7e74b::t_1b2e424ec3afa1 103-107
+extension/background.js
+  s_e513e924d7e74b::t_930b2e41411495 8,146-147,151,157,172,186
+  s_e513e924d7e74b::t_b5ca0ed29c4556 276-350
+extension/spotlight/spotlight.css
+  s_e513e924d7e74b::t_d6ee51b49adffe 128-130
+  s_e513e924d7e74b::t_b4892558be50b4 131-133
+extension/lib/fuzzy.js
+  s_e513e924d7e74b::t_d6ee51b49adffe 45,79-80
+extension/options/options.js
+  s_e513e924d7e74b::t_1b2e424ec3afa1 199-210,266
+README.md
+  s_e513e924d7e74b::t_2bd9ae0fb49e75 22,32-36
+theme/userChrome.css
+  s_e513e924d7e74b::t_9cb9089c32cb54 268-273,275-277,279-280,285,288,290-292,294
+  s_e513e924d7e74b::t_885d9cb1e9edbc 274,278,293
+  s_e513e924d7e74b::t_b11e69975a8e5d 281
+  s_e513e924d7e74b::t_b4614575fca7c4 266-267,282-284,286-287,289,295-299
+tests/unit/workspaces.test.mjs
+  s_e513e924d7e74b::t_cb992b696da335 1-55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "00861b2cd5f8e2b2b97877c9e76a19237423ceee",
+  "prompts": {},
+  "sessions": {
+    "s_e513e924d7e74b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "823737ca-5ae9-4c64-9cb8-b219834acd80",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Vladlen Gladis <vladlen.gladis@deliveryhero.com>"
+    }
+  }
+}
