@@ -1,0 +1,7 @@
+{
+  "categories": { "firefox": ["tabs", "bookmarks"] },
+  "summary": { "en-US": "A calm home page with Obsidian-style notes, your calendar and all your bookmarks, plus a Spotlight search (⌥K) over tabs, groups, bookmarks, history, notes and events." },
+  "homepage": { "en-US": "https://github.com/gvart/ultrafox" },
+  "support_url": { "en-US": "https://github.com/gvart/ultrafox/issues" },
+  "version": { "license": "MIT", "approval_notes": "Plain, unminified source, identical to https://github.com/gvart/ultrafox (tag v0.1.0, folder extension/). No remote code. Permissions: scripting+activeTab to show the Spotlight overlay on the current page when the user presses the shortcut; tabs/tabGroups/bookmarks/history/search for search results and the home page; storage for notes and settings; alarms to refresh calendar feeds; optional host permissions are requested per calendar feed URL the user adds." }
+}
