@@ -196,6 +196,18 @@ for (const cb of document.querySelectorAll('[data-panel]')) {
   });
 }
 
+// ── tabs: workspaces ──
+async function renderWorkspaces() {
+  const { list, active } = await browser.runtime.sendMessage({ type: 'ws:list' });
+  $('ws-list').replaceChildren(...list.map((w) => {
+    const li = document.createElement('li');
+    li.textContent = `${w.icon ? w.icon + ' ' : ''}${w.name} · ${w.tabs}`;
+    if (w.id === active) li.className = 'active';
+    return li;
+  }));
+}
+browser.storage.onChanged.addListener((ch) => { if (ch.workspaces) renderWorkspaces(); });
+
 // ── notes & backup ──
 $('export-md').addEventListener('click', async () => {
   const notes = await listNotes();
@@ -251,4 +263,5 @@ browser.commands.getAll().then((cmds) => {
 
 renderFeeds();
 renderLook();
+renderWorkspaces();
 browser.storage.onChanged.addListener((ch) => { if (Object.keys(ch).some((k) => k.startsWith('feed:'))) renderFeeds(); });

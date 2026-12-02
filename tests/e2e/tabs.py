@@ -1,0 +1,159 @@
+# Workspaces + auto-archive in a throwaway Firefox (theme + extension). Prints PASS/FAIL and saves screenshots.
+# usage: [UF_PORT=2828] [UF_PROFILE=ultrafox-e2e-profile] python3 tabs.py <outdir> [dark]
+import sys, time, os, subprocess
+from marionette import M
+
+OUT = sys.argv[1]; DARK = len(sys.argv) > 2 and sys.argv[2] == 'dark'
+PORT = int(os.environ.get('UF_PORT', '2828'))
+os.makedirs(OUT, exist_ok=True)
+HERE = os.path.dirname(os.path.abspath(__file__))
+EXT = os.path.abspath(os.path.join(HERE, '..', '..', 'extension'))
+ID = '{b874cd06-da92-4e0a-b85a-b79c6f8bf33f}'
+BTN = '_b874cd06-da92-4e0a-b85a-b79c6f8bf33f_-browser-action'
+subprocess.run([os.path.join(HERE, 'launch.sh')] + (['dark'] if DARK else []), check=True)
+m = M(port=PORT)
+m.install(EXT); time.sleep(1.5)
+checks = {}
+def check(name, ok, detail=''):
+    checks[name] = ok
+    print(('PASS ' if ok else 'FAIL ') + name + (f'  ({detail})' if not ok and detail != '' else ''))
+
+def handles():
+    h = m.cmd("WebDriver:GetWindowHandles"); return h.get("value", h) if isinstance(h, dict) else h
+def ext_page():
+    """Open settings as a pinned tab (pinned tabs show in every workspace) and drive the extension API from it."""
+    m.ctx('chrome')
+    base = m.js(f"return WebExtensionPolicy.getByID('{ID}').getURL('')")
+    m.js("const t=gBrowser.addTab(arguments[0],{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()}); gBrowser.pinTab(t); gBrowser.selectedTab=t;", [base + 'options/options.html'])
+    time.sleep(1.5)
+    m.ctx('content'); m.cmd("WebDriver:SwitchToWindow", {"handle": handles()[0], "focus": True})
+    return base
+def bx(code):
+    m.ctx('content')
+    try: here = m.js("return location.href")
+    except RuntimeError: here = ''  # e.g. a closed Spotlight frame
+    if not here.endswith('options/options.html'):
+        for h in handles():
+            m.cmd("WebDriver:SwitchToWindow", {"handle": h, "focus": False})
+            if m.js("return location.href").endswith('options/options.html'): break
+    return m.js("const done=arguments[arguments.length-1];(async()=>{" + code + "})().then(done,e=>done('ERR '+e))", async_=True)
+def visible():
+    m.ctx('chrome')
+    return m.js("return gBrowser.visibleTabs.filter(t=>!t.pinned).map(t=>t.linkedBrowser.currentURI.spec.replace(/^moz-extension:\\/\\/[^/]+\\//,'ext:'))")
+def alt(key):
+    m.ctx('chrome'); m.keys('\ue00a', key); time.sleep(1.2)
+def chrome_shot(name):
+    m.ctx('chrome'); m.shot(f'{OUT}/{name}.png'); m.ctx('content')
+
+base = ext_page()
+m.ctx('chrome')
+m.js("""const P=Services.scriptSecurityManager.getSystemPrincipal();
+const add=u=>gBrowser.addTab(u,{triggeringPrincipal:P});
+const a=[add('https://example.com/?docs'),add('https://example.org/?pr')]; gBrowser.addTabGroup(a,{label:'Dev',color:'blue'});
+add('https://example.net/?read');""")
+time.sleep(1.5)
+home = visible()
+check('starts with one "Home" workspace holding every tab', bx("return (await browser.runtime.sendMessage({type:'ws:list'})).list.map(w=>w.name+':'+w.tabs).join()") == f'Home:{len(home)}', home)
+
+# ── workspaces ──
+w = bx("return browser.runtime.sendMessage({type:'ws:create', name:'Work', icon:'💼'})")
+bx("return browser.runtime.sendMessage({type:'ws:create', name:'Travel', icon:'🏝️'})")
+alt('2')
+v = visible()
+check('⌥2 switches to an empty workspace with one new tab', len(v) == 1 and 'home/home.html' in v[0], v)
+m.ctx('chrome')
+m.js("const P=Services.scriptSecurityManager.getSystemPrincipal(); gBrowser.selectedTab=gBrowser.addTab('https://example.com/?work',{triggeringPrincipal:P}); gBrowser.addTab('https://example.org/?spec',{triggeringPrincipal:P});")
+time.sleep(1.5)
+v = visible()
+check('new tabs join the active workspace', v[1:] == ['https://example.com/?work', 'https://example.org/?spec'], v)
+alt('1')
+check('⌥1 brings Home tabs back and hides Work', visible() == home, visible())
+m.ctx('chrome')
+GROUP_W = "const g=[...document.querySelectorAll('tab-group')].find(g=>g.label==='Dev'); return g ? g.querySelector('.tab-group-label-container').getBoundingClientRect().width : 0"
+check('the Dev group shows in Home', m.js(GROUP_W) > 0)
+chrome_shot('strip-home')
+alt('2')
+m.ctx('chrome')
+check('a tab group whose tabs are all in another workspace leaves no label', m.js(GROUP_W) == 0)
+btn = m.js(f"const b=document.getElementById('{BTN}'); const a=b?.querySelector('.unified-extensions-item-action-button'); return b && [b.parentNode.id, a.getAttribute('label'), a.getAttribute('tooltiptext'), Math.round(b.getBoundingClientRect().width)]")
+check('workspace button sits in the bottom tab strip and names the workspace', bool(btn) and btn[0] == 'TabsToolbar-customization-target' and btn[1] == 'Work' and btn[2] == 'Work', btn)
+chrome_shot('strip-work')
+
+# popup via the real button
+# Firefox explains hidden tabs once ("An extension is hiding some of your tabs"); dismiss it first.
+m.ctx('chrome'); m.js("document.getElementById('extension-notification-panel')?.hidePopup()"); time.sleep(0.5)
+m.click(f'#{BTN} .unified-extensions-item-action-button'); time.sleep(1.5)
+def popup_shot(name):
+    """Panels aren't in window screenshots: snapshot the popup's own browser."""
+    import base64
+    data = m.js("""const done=arguments[arguments.length-1];
+      const b=document.querySelector('.webextension-popup-browser');
+      if (!b) return done(null);
+      b.browsingContext.currentWindowGlobal.drawSnapshot(null, 2, 'rgb(0,0,0,0)').then(bmp => {
+        const c=document.createElementNS('http://www.w3.org/1999/xhtml','canvas'); c.width=bmp.width; c.height=bmp.height;
+        c.getContext('2d').drawImage(bmp,0,0); done(c.toDataURL('image/png'));
+      }, e => done(null));""", async_=True)
+    if data: open(f'{OUT}/{name}.png', 'wb').write(base64.b64decode(data.split(',')[1]))
+    return bool(data)
+check('the button opens the workspaces popup', popup_shot('popup'))
+m.js("for (const p of document.querySelectorAll('panel[panelopen=true]')) p.hidePopup()"); time.sleep(0.5)
+
+# survives a mapping rebuild: reload the add-on (its own pinned tab closes with it)
+m.ctx('chrome')
+m.js("const done=arguments[arguments.length-1]; ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs').AddonManager.getAddonByID(arguments[0]).then(a=>a.reload()).then(()=>done(1))", [ID], async_=True)
+time.sleep(2.5)
+base = ext_page()
+alt('1')
+check('after an add-on reload, ⌥1 still shows exactly the Home tabs', visible() == home, visible())
+alt('2')
+v = visible()  # the reload closed Work's UltraFox Home tab along with the add-on's other pages
+check('…and ⌥2 exactly the Work tabs', v == ['https://example.com/?work', 'https://example.org/?spec'], v)
+alt('1')
+
+# Spotlight on a Home tab: Work's tabs are labelled and switch the workspace
+m.ctx('chrome'); m.js("gBrowser.selectedTab = gBrowser.visibleTabs.find(t => t.linkedBrowser.currentURI.spec.includes('?read'))"); time.sleep(0.8)
+m.keys('\ue00a', 'k'); time.sleep(2)
+m.ctx('content'); m.cmd("WebDriver:SwitchToWindow", {"handle": handles()[-1], "focus": True})
+def to_spotlight():
+    m.ctx('content')
+    for h in handles():
+        m.cmd("WebDriver:SwitchToWindow", {"handle": h, "focus": True})
+        if m.js("return location.href").endswith('?read'): break
+    fr = m.find('#ultrafox-spotlight-host iframe'); m.cmd("WebDriver:SwitchToFrame", {"element": list(fr.values())[0]})
+to_spotlight()
+m.keys('e', 'x', 'a', 'm'); time.sleep(1.2)
+subs = m.js("return [...document.querySelectorAll('.result .subtitle')].map(e=>e.textContent)")
+heads = m.js("return [...document.querySelectorAll('.group-header')].map(e=>e.textContent)")
+tabsubs = [s for s in subs if 'example' in s]
+check('Spotlight lists other workspaces\' tabs labelled with the workspace, after the current ones',
+      any(s.startswith('💼 Work · ') for s in tabsubs) and not tabsubs[0].startswith('💼'), tabsubs)
+m.cmd("WebDriver:SwitchToParentFrame"); chrome_shot('spotlight-tabs')
+to_spotlight()
+m.js("const q=document.getElementById('q'); q.value='w: '; q.dispatchEvent(new Event('input'))"); time.sleep(1)
+titles = m.js("return [...document.querySelectorAll('.result .title')].map(e=>e.textContent)")
+check('w: lists workspaces in order', titles == ['Home', 'Work', 'Travel'], titles)
+m.cmd("WebDriver:SwitchToParentFrame"); chrome_shot('spotlight-workspaces')
+to_spotlight()
+m.js("const q=document.getElementById('q'); q.value='w: work'; q.dispatchEvent(new Event('input'))"); time.sleep(1)
+m.keys('\ue007'); time.sleep(1.5)
+v = visible()
+check('choosing a workspace in Spotlight switches to it', v == ['https://example.com/?work', 'https://example.org/?spec'], v)
+
+# move tab + delete
+st = bx("""const {list}=await browser.runtime.sendMessage({type:'ws:list'}); const travel=list.find(w=>w.name==='Travel').id;
+const t=(await browser.tabs.query({url:'https://example.org/?spec'}))[0];
+await browser.runtime.sendMessage({type:'open', item:{kind:'action', id:'move-tab-ws', ws:travel}, originTabId:t.id});
+return (await browser.runtime.sendMessage({type:'ws:list'}))""")
+check('"Move tab to workspace" moves the tab and follows it', [x['tabs'] for x in st['list']] == [len(home), 1, 1] and st['active'] == st['list'][2]['id'], st)
+st = bx("""const {list}=await browser.runtime.sendMessage({type:'ws:list'});
+await browser.runtime.sendMessage({type:'ws:delete', id:list[2].id}); return browser.runtime.sendMessage({type:'ws:list'})""")
+check('deleting a workspace moves its tabs to the previous one', [x['name'] + ':' + str(x['tabs']) for x in st['list']] == [f'Home:{len(home)}', 'Work:2'] and st['active'] == st['list'][1]['id'], st)
+alt('1')
+
+# settings: Tabs section
+bx("location.reload(); return 1"); time.sleep(1.5)
+bx("document.getElementById('tabs').scrollIntoView({block:'center'}); return 1"); time.sleep(0.5)
+m.shot(f'{OUT}/settings-tabs.png')
+check('settings list the workspaces', bx("return [...document.querySelectorAll('#ws-list li')].map(l=>l.textContent).join(' | ')").startswith('🏠 Home'))
+
+print('done', OUT, f"{sum(checks.values())}/{len(checks)} passed")

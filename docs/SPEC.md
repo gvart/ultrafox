@@ -79,7 +79,7 @@ the URL-bar clutter (tracking-protection label, page-action buttons until hover)
 - Plain ES modules, **no build step**, no minified or remote code (fast AMO review).
   Pure logic lives in `extension/lib/` and is unit-tested with `node --test`.
 - **Required permissions:** `bookmarks`, `history`, `tabs`, `tabGroups`, `storage`,
-  `alarms`, `activeTab`, `scripting`, `search`. `spotlight/spotlight.html` is a web-accessible resource,
+  `alarms`, `activeTab`, `scripting`, `search`, `tabHide` and `sessions` (workspaces). `spotlight/spotlight.html` is a web-accessible resource,
   so the overlay can frame it (Firefox has no `use_dynamic_url`).
   **Optional:** host permissions for the ICS feed origins, requested from a click in settings.
 - **Security rule:** untrusted text (notes, imported `.md`, ICS fields, bookmark titles and URLs, page titles)
@@ -175,7 +175,7 @@ A glass dashboard over a wallpaper (gradient presets or the user's own image):
 - **Empty query:** a short launcher in a fixed order: 3 recent tabs, tab groups, 2 recent notes, 2 commands.
 - **Keys:** ↑/↓ to move, Enter to open, ⌘Enter to open in a new tab (hint shown only where it applies), ⌥←/⌥→ to switch
   the scope chip (All, Tabs, Bookmarks, History, Notes, Events, Commands), Esc to close. Tab moves focus normally.
-  Prefixes `t:` `b:` `h:` `n:` `e:` `>` restrict the search to tabs, bookmarks, history, notes, events or actions.
+  Prefixes `t:` `b:` `h:` `n:` `e:` `>` `w:` restrict the search to tabs, bookmarks, history, notes, events, actions or workspaces.
   The input is an ARIA combobox; rows are options.
 - **Actions on a result:** a tab is switched to, a group is expanded and its first tab focused, a bookmark or history entry is opened, a note opens on the home page,
   an event opens its meeting link ("Join call") or, without one, the home page.
@@ -194,6 +194,32 @@ import and backup (a JSON snapshot), a note about the shortcut, and the one-line
 - The userChrome.css theme can't ship through AMO. Home shows a dismissible "Finish the look" card with
   `curl -fsSL …/scripts/install.sh | bash`; piped like that, the installer downloads the theme from the latest release,
   defaults to the main profile, and offers to restart Firefox (macOS).
+
+## 6.2 Workspaces (Zen-style)
+- **Model:** separate sets of tabs. `storage.local` key `workspaces` → `{ list: [{ id, name, icon }], active }`; the default is
+  one workspace, 🏠 Home. Each tab's workspace id is stored on the tab with `sessions.setTabValue('ws')`, so it survives
+  restarts (tab ids change) and add-on reloads; the background keeps only a cache and rebuilds it from the tabs when it wakes.
+  Tabs without a known workspace join the active one.
+- **Switching** is global: every normal window shows the active workspace's tabs (`tabs.show`) and hides the rest
+  (`tabs.hide`, permission `tabHide`), then activates the workspace's most recently used tab, or opens a new tab if it has none.
+  Pinned tabs stay visible in every workspace (Zen's "essentials"; Firefox can't hide pinned tabs anyway). Private windows are
+  never touched. Switches are serialised, so quick ⌥1 ⌥2 presses can't interleave.
+- **New tabs** join the active workspace; a tab opened from another tab inherits its workspace; restored tabs
+  (undo close, session restore) keep the one they had. Activating a tab from another workspace by other means
+  (URL-bar "Switch to tab", undo close) switches to that workspace.
+- **Switch with:** `⌥1`…`⌥9` (nine `commands`, `Alt+1`…`Alt+9`; on Linux `Alt+Shift+1`…`9`, because Firefox uses Alt+digit
+  there to pick tabs; checked on Firefox 161 that all nine register and fire); Spotlight (a Workspaces section, `w:`, and the
+  commands *New workspace* and *Move tab to …*); and a button in the tab strip (`action.default_area: "tabstrip"`) whose icon is
+  the workspace's emoji (drawn on a canvas) and whose title is its name. With the theme, the button shows the name as a label.
+- **The button's popup** lists workspaces with tab counts and shortcuts. *Edit* renames, sets the emoji, reorders and deletes;
+  deleting moves its tabs to the previous workspace (the next one for the first) and never closes tabs. The last workspace can't be deleted.
+- **Tab groups** belong to the workspace of their tabs; moving a tab to another workspace takes it out of its group.
+  Firefox keeps a group's label when all its tabs are hidden, so the theme hides labels of groups with no visible tab.
+- **Spotlight:** the Tabs section lists the current workspace's tabs first; tabs from other workspaces are labelled
+  (`💼 Work · example.com`), and opening one switches to its workspace. The empty-query launcher shows only current-workspace tabs.
+- **Limits:** with Firefox's default `browser.tabs.closeWindowWithLastTab`, closing the last visible tab closes the window,
+  including other workspaces' hidden tabs (they come back with *Reopen closed window*). Firefox shows a one-time
+  "An extension is hiding some of your tabs" notice the first time tabs are hidden.
 
 ## 7. Repository and release
 

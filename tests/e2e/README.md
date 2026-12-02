@@ -19,5 +19,12 @@ What it does:
    the graph's node list is keyboard-reachable and opens notes, the zoom buttons work, and the calendar's Today button appears and returns.
 8. Saves screenshots (home, graph, Spotlight on home / for an event / on a web page, `[[` autocomplete, settings).
 
-Set `FIREFOX=/path/to/firefox` to use a different binary.
+`tabs.py` checks workspaces and auto-archive the same way (switching with the real ⌥1/⌥2, hidden tabs in `gBrowser.visibleTabs`,
+the mapping after an add-on reload, the tab-strip button and its popup, Spotlight sections):
+```sh
+python3 tests/e2e/tabs.py /tmp/ultrafox-tabs [dark]
+```
+
+Set `FIREFOX=/path/to/firefox` to use a different binary. `UF_PORT` (default 2828) and `UF_PROFILE` (default
+`ultrafox-e2e-profile`, a folder in `$TMPDIR`) let several runs share a machine: `UF_PORT=2830 UF_PROFILE=ultrafox-e2e-tabs python3 tests/e2e/tabs.py …`.
 Marionette screenshots don't render `backdrop-filter`, so glass blur is missing from them, though it works in the real browser.

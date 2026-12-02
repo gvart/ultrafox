@@ -100,3 +100,8 @@ code { font: 12.5px var(--uf-mono); background: var(--uf-chip); padding: 1px 5px
 .home-link:hover { background: var(--uf-glass-strong); }
 .cmd-row { display: flex; gap: 8px; align-items: center; }
 .cmd-row code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; padding: 8px 10px; border-radius: 9px; background: var(--uf-glass); border: 1px solid var(--uf-hairline); font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; user-select: all; scrollbar-width: none; }
+
+/* tabs: workspaces */
+.ws-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.ws-list li { padding: 3px 10px; border-radius: 999px; background: var(--uf-chip); border: 1px solid var(--uf-hairline); font-size: 13px; }
+.ws-list li.active { background: var(--uf-accent-soft); border-color: color-mix(in srgb, var(--uf-accent) 35%, transparent); font-weight: 600; }

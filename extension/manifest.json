@@ -34,7 +34,9 @@
     "alarms",
     "activeTab",
     "scripting",
-    "search"
+    "search",
+    "tabHide",
+    "sessions"
   ],
   "optional_host_permissions": [
     "https://*/*",
@@ -50,6 +52,12 @@
     "page": "options/options.html",
     "open_in_tab": true
   },
+  "action": {
+    "default_title": "Workspaces",
+    "default_icon": "icons/icon.svg",
+    "default_area": "tabstrip",
+    "default_popup": "workspaces/popup.html"
+  },
   "commands": {
     "open-spotlight": {
       "suggested_key": {
@@ -57,7 +65,16 @@
         "mac": "Alt+K"
       },
       "description": "Open Spotlight search"
-    }
+    },
+    "workspace-1": { "suggested_key": { "default": "Alt+1", "mac": "Alt+1", "linux": "Alt+Shift+1" }, "description": "Switch to workspace 1" },
+    "workspace-2": { "suggested_key": { "default": "Alt+2", "mac": "Alt+2", "linux": "Alt+Shift+2" }, "description": "Switch to workspace 2" },
+    "workspace-3": { "suggested_key": { "default": "Alt+3", "mac": "Alt+3", "linux": "Alt+Shift+3" }, "description": "Switch to workspace 3" },
+    "workspace-4": { "suggested_key": { "default": "Alt+4", "mac": "Alt+4", "linux": "Alt+Shift+4" }, "description": "Switch to workspace 4" },
+    "workspace-5": { "suggested_key": { "default": "Alt+5", "mac": "Alt+5", "linux": "Alt+Shift+5" }, "description": "Switch to workspace 5" },
+    "workspace-6": { "suggested_key": { "default": "Alt+6", "mac": "Alt+6", "linux": "Alt+Shift+6" }, "description": "Switch to workspace 6" },
+    "workspace-7": { "suggested_key": { "default": "Alt+7", "mac": "Alt+7", "linux": "Alt+Shift+7" }, "description": "Switch to workspace 7" },
+    "workspace-8": { "suggested_key": { "default": "Alt+8", "mac": "Alt+8", "linux": "Alt+Shift+8" }, "description": "Switch to workspace 8" },
+    "workspace-9": { "suggested_key": { "default": "Alt+9", "mac": "Alt+9", "linux": "Alt+Shift+9" }, "description": "Switch to workspace 9" }
   },
   "web_accessible_resources": [
     {
