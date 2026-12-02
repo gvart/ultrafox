@@ -94,9 +94,16 @@ The design lives in [docs/SPEC.md](docs/SPEC.md).
 
 ## Publish to AMO
 
-1. `npm run build`.
-2. Upload `web-ext-artifacts/ultrafox-*.zip` at <https://addons.mozilla.org/developers/>. The source is plain ES modules with no build step and no minified code.
-3. In the listing, say up front that UltraFox replaces the new tab page and homepage. AMO policy requires this.
+Publishing runs in CI. Pushing a `v*` tag builds, creates a GitHub release with both zips, and submits the add-on to
+addons.mozilla.org as a listed add-on (job `publish-amo`). To submit the current version without a new tag, run the CI
+workflow by hand from the Actions tab.
+
+One-time setup: create API credentials at <https://addons.mozilla.org/developers/addon/api/key/> and store them as
+repository secrets `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` (`gh secret set AMO_JWT_ISSUER`, then the same for the secret).
+
+The listing text, categories, license and reviewer notes come from `amo-metadata.json`. The summary states up front
+that UltraFox replaces the new tab page and homepage, as AMO policy requires. The source is plain ES modules with no
+build step and no minified code, so no separate source upload is needed. Mozilla reviews each version before it goes live.
 
 ## License
 
