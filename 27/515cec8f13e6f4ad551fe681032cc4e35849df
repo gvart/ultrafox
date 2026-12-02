@@ -1,0 +1,23 @@
+.github/workflows/ci.yml
+  s_e513e924d7e74b::t_9b2eea198e4e3e 5,32-57
+README.md
+  s_e513e924d7e74b::t_4878b1364a50cb 97-106
+amo-metadata.json
+  s_e513e924d7e74b::t_5a0d8295988fdf 2-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "27515cec8f13e6f4ad551fe681032cc4e35849df",
+  "prompts": {},
+  "sessions": {
+    "s_e513e924d7e74b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "823737ca-5ae9-4c64-9cb8-b219834acd80",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Vladlen Gladis <vladlen.gladis@deliveryhero.com>"
+    }
+  }
+}
