@@ -1,0 +1,27 @@
+tests/unit/capture.test.mjs
+  s_e513e924d7e74b::t_a24a5b36b0e90d 13
+  s_e513e924d7e74b::t_ee875090cef660 50-55
+  s_e513e924d7e74b::t_4c1208aa463177 7,12,15,17,42,63-64,68-69
+  s_e513e924d7e74b::t_b363c82cdfc0a4 4
+docs/SPEC.md
+  s_e513e924d7e74b::t_4c1208aa463177 189
+extension/lib/capture.js
+  s_e513e924d7e74b::t_4c1208aa463177 23
+  s_e513e924d7e74b::t_271a16eebf7f86 10-11,13-14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "bd303ca29648f730eb22e831e6c13dcc52ac2042",
+  "prompts": {},
+  "sessions": {
+    "s_e513e924d7e74b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "823737ca-5ae9-4c64-9cb8-b219834acd80",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Vladlen Gladis <vladlen.gladis@deliveryhero.com>"
+    }
+  }
+}
