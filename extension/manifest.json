@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "UltraFox",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Calm home page with notes, calendar and linked bookmarks, plus a Spotlight-style search. Replaces the new tab page and homepage.",
   "icons": {
     "48": "icons/icon.svg",
