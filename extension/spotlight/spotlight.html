@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>UltraFox Spotlight</title>
+  <link rel="stylesheet" href="spotlight.css">
+  <script type="module" src="spotlight.js"></script>
+</head>
+<body>
+  <div class="backdrop" data-close></div>
+  <section class="panel" role="dialog" aria-label="Spotlight search">
+    <div class="search">
+      <svg class="glass-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+      <input id="q" type="text" role="combobox" aria-expanded="true" autocomplete="off" spellcheck="false"
+             placeholder="Search tabs, bookmarks, notes, events, history…" aria-controls="results" aria-autocomplete="list">
+      <span class="scope" id="scope" hidden></span>
+    </div>
+    <div class="chips" role="group" aria-label="Filter results (⌥← ⌥→)">
+      <button type="button" data-filter="" title="Everything">All</button>
+      <button type="button" data-filter="t: " title="Prefix t:">Tabs</button>
+      <button type="button" data-filter="b: " title="Prefix b:">Bookmarks</button>
+      <button type="button" data-filter="h: " title="Prefix h:">History</button>
+      <button type="button" data-filter="n: " title="Prefix n:">Notes</button>
+      <button type="button" data-filter="e: " title="Prefix e:">Events</button>
+      <button type="button" data-filter="> " title="Prefix &gt;">Commands</button>
+      <span class="tab-hint"><kbd>⌥←→</kbd> switch scope</span>
+    </div>
+    <ul id="results" role="listbox" aria-label="Results"></ul>
+    <footer>
+      <span><kbd>↑</kbd><kbd>↓</kbd> move</span>
+      <span><kbd>↵</kbd> open</span>
+      <span id="hint-newtab"><kbd>⌘↵</kbd> new tab</span>
+      <span><kbd>esc</kbd> close</span>
+    </footer>
+  </section>
+</body>
+</html>

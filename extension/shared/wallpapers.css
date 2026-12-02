@@ -1,0 +1,13 @@
+/* Wallpaper presets — shared by home and settings. */
+[data-wallpaper="aurora"] { --wallpaper: radial-gradient(60% 80% at 15% 20%, #a5b8ff 0%, transparent 60%), radial-gradient(50% 70% at 85% 30%, #f3b6e6 0%, transparent 60%), radial-gradient(60% 60% at 60% 90%, #9fe3d8 0%, transparent 60%), #eef0fb; }
+[data-wallpaper="dusk"] { --wallpaper: radial-gradient(70% 90% at 20% 10%, #ffcfa8 0%, transparent 60%), radial-gradient(60% 80% at 90% 70%, #b49cff 0%, transparent 60%), #f6e9f2; }
+[data-wallpaper="mist"] { --wallpaper: linear-gradient(160deg, #f4f6f8 0%, #e3e9ee 100%); }
+[data-wallpaper="ocean"] { --wallpaper: radial-gradient(70% 80% at 10% 90%, #78c6ff 0%, transparent 60%), radial-gradient(60% 70% at 90% 10%, #7cf0d0 0%, transparent 60%), #e6f3fb; }
+[data-wallpaper="graphite"] { --wallpaper: radial-gradient(60% 70% at 20% 20%, #3b3f5c 0%, transparent 60%), radial-gradient(60% 70% at 80% 80%, #3a2d4f 0%, transparent 60%), #15151d; }
+@media (prefers-color-scheme: dark) {
+  [data-wallpaper="aurora"] { --wallpaper: radial-gradient(60% 80% at 15% 20%, #2b3a8a 0%, transparent 60%), radial-gradient(50% 70% at 85% 30%, #6a2a6e 0%, transparent 60%), radial-gradient(60% 60% at 60% 90%, #14574f 0%, transparent 60%), #101018; }
+  [data-wallpaper="dusk"] { --wallpaper: radial-gradient(70% 90% at 20% 10%, #7a3f2a 0%, transparent 60%), radial-gradient(60% 80% at 90% 70%, #3e2a80 0%, transparent 60%), #15111a; }
+  [data-wallpaper="mist"] { --wallpaper: linear-gradient(160deg, #1d2026 0%, #121418 100%); }
+  [data-wallpaper="ocean"] { --wallpaper: radial-gradient(70% 80% at 10% 90%, #0f4d7a 0%, transparent 60%), radial-gradient(60% 70% at 90% 10%, #0d5e4f 0%, transparent 60%), #0c141a; }
+}
+

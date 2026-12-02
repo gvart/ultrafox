@@ -1,0 +1,28 @@
+name: CI
+on:
+  push:
+  pull_request:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run lint
+      - run: npm run build
+      - name: Theme bundle
+        run: zip -r web-ext-artifacts/ultrafox-theme.zip theme scripts LICENSE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ultrafox
+          path: web-ext-artifacts/
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: web-ext-artifacts/*

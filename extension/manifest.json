@@ -1,0 +1,74 @@
+{
+  "manifest_version": 3,
+  "name": "UltraFox",
+  "version": "0.1.0",
+  "description": "Calm home page with notes, calendar and linked bookmarks, plus a Spotlight-style search. Replaces the new tab page and homepage.",
+  "icons": {
+    "48": "icons/icon.svg",
+    "96": "icons/icon.svg"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "{b874cd06-da92-4e0a-b85a-b79c6f8bf33f}",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  },
+  "background": {
+    "scripts": [
+      "background.js"
+    ],
+    "type": "module"
+  },
+  "permissions": [
+    "bookmarks",
+    "history",
+    "tabs",
+    "tabGroups",
+    "storage",
+    "alarms",
+    "activeTab",
+    "scripting",
+    "search"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "chrome_url_overrides": {
+    "newtab": "home/home.html"
+  },
+  "chrome_settings_overrides": {
+    "homepage": "home/home.html"
+  },
+  "options_ui": {
+    "page": "options/options.html",
+    "open_in_tab": true
+  },
+  "commands": {
+    "open-spotlight": {
+      "suggested_key": {
+        "default": "Alt+K",
+        "mac": "Alt+K"
+      },
+      "description": "Open Spotlight search"
+    }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "spotlight/spotlight.html",
+        "spotlight/spotlight.css",
+        "spotlight/spotlight.js",
+        "shared/tokens.css"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ]
+}

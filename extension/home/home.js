@@ -1,0 +1,111 @@
+// Home page bootstrap: clock, wallpaper, panels, view switching, Spotlight overlay.
+import { getSettings } from '../lib/store.js';
+import { initBookmarks } from './bookmarks.js';
+import { initNotes } from './notes.js';
+import { initCalendar } from './calendar.js';
+import { initGraph } from './graph.js';
+
+const $ = (id) => document.getElementById(id);
+
+async function openUrl(url, newTab) {
+  if (newTab) await browser.tabs.create({ url, active: false });
+  else location.href = url;
+}
+
+// ── clock ──
+const timeFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+const dateFmt = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+function tickClock() {
+  const now = new Date();
+  $('time').textContent = timeFmt.format(now);
+  $('date').textContent = dateFmt.format(now);
+}
+tickClock();
+setInterval(tickClock, 10000);
+
+// ── settings → look ──
+async function applySettings() {
+  const s = await getSettings();
+  const wp = $('wallpaper');
+  if (s.wallpaper === 'custom' && s.customWallpaper?.startsWith('data:image/')) {
+    wp.removeAttribute('data-wallpaper');
+    wp.style.setProperty('--wallpaper', `url("${s.customWallpaper.replace(/["\\\n]/g, '')}")`);
+  } else {
+    wp.style.removeProperty('--wallpaper');
+    wp.dataset.wallpaper = s.wallpaper || 'aurora';
+  }
+  document.documentElement.style.setProperty('--uf-accent', s.accent);
+  document.body.toggleAttribute('data-hide-bookmarks', !s.panels.bookmarks);
+  document.body.toggleAttribute('data-hide-calendar', !s.panels.calendar);
+  $('bookmarks-panel').hidden = !s.panels.bookmarks;
+  $('calendar-panel').hidden = !s.panels.calendar;
+}
+
+// ── panels ──
+let bookmarks = null;
+const notes = initNotes({ getBookmarks: () => bookmarks?.getFlat() || [], openUrl });
+bookmarks = initBookmarks({ openUrl, onChange: () => { notes.bookmarksChanged(); graph.refresh(); } });
+const calendar = initCalendar();
+document.getElementById('graph-fit').addEventListener('click', () => graph.fit());
+const graph = initGraph({
+  getNotes: notes.getNotes,
+  getIndex: notes.getIndex,
+  getBookmarks: () => bookmarks.getFlat(),
+  openNote: (id) => { setView('dashboard'); notes.openNote(id); },
+  openUrl,
+});
+
+// ── views ──
+function setView(v) {
+  document.body.dataset.view = v;
+  for (const b of document.querySelectorAll('.dock [data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === v));
+  $('graph-view').hidden = v !== 'graph';
+  if (v === 'graph') { graph.show(); history.replaceState(null, '', '#graph'); } else graph.hide();
+}
+for (const b of document.querySelectorAll('.dock [data-view]')) b.addEventListener('click', () => setView(b.dataset.view));
+for (const el of document.querySelectorAll('[data-open-settings]')) {
+  el.addEventListener('click', (e) => { e.preventDefault(); browser.runtime.openOptionsPage(); });
+}
+
+// ── Spotlight (same UI as on web pages, in an iframe) ──
+function toggleSpotlight() {
+  const existing = $('spotlight-host');
+  if (existing) { existing.remove(); return; }
+  const host = document.createElement('div');
+  host.id = 'spotlight-host';
+  const f = document.createElement('iframe');
+  f.id = 'spotlight-frame';
+  f.src = '../spotlight/spotlight.html?mode=overlay';
+  host.append(f);
+  document.body.append(host);
+  f.addEventListener('load', () => { host.dataset.ready = ''; f.focus(); });
+}
+window.addEventListener('message', (e) => {
+  if (e.data === 'ultrafox:close' && e.source === $('spotlight-frame')?.contentWindow) $('spotlight-host').remove();
+});
+$('search-trigger').addEventListener('click', toggleSpotlight);
+browser.runtime.onMessage.addListener((msg) => { if (msg?.type === 'toggle-spotlight') toggleSpotlight(); });
+// Typing anywhere on the empty page starts a search, like Spotlight.
+document.addEventListener('keydown', (e) => {
+  const t = e.target;
+  const typing = t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t.isContentEditable;
+  if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && e.key === '/') { e.preventDefault(); toggleSpotlight(); }
+});
+
+browser.commands?.getAll?.().then((cmds) => {
+  const c = cmds.find((x) => x.name === 'open-spotlight');
+  const mac = navigator.platform.startsWith('Mac');
+  if (c?.shortcut) $('shortcut-hint').textContent = mac ? c.shortcut.replace('MacCtrl+', '⌃').replace('Alt+', '⌥').replace('Shift+', '⇧').replace('Command+', '⌘').replace('Ctrl+', '⌘') : c.shortcut;
+  else $('shortcut-hint').textContent = '/';
+});
+
+browser.storage.onChanged.addListener((changes) => { if (changes.settings) applySettings(); });
+
+// ── start ──
+(async () => {
+  await applySettings();
+  await bookmarks.load();
+  await notes.start(location.hash);
+  await calendar.load();
+  if (location.hash === '#graph') setView('graph');
+})();

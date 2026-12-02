@@ -1,0 +1,265 @@
+/* UltraFox — userChrome.css
+ * Calm, Zen-like Firefox: compact top bar, page as a rounded card, glass tab strip
+ * with native tab groups at the bottom. Built and verified on Firefox 161 (macOS).
+ * Docs: https://github.com/gvart/ultrafox — requires the prefs in user.js.
+ */
+
+/* ───────────────────────── Knobs ───────────────────────── */
+:root {
+  --uf-tabbar-height: 44px;   /* bottom tab strip */
+  --uf-gap: 8px;              /* frame around the page card */
+  --uf-radius: 12px;          /* corner radius of the page card and tabs */
+  --uf-blur: 24px;            /* glass blur */
+  --uf-autohide-nav: 0;       /* 1 = Zen-style compact mode: top bar slides in on hover */
+  --uf-accent: #7c9cff;
+
+  /* Frame (window background behind the page card) */
+  --uf-frame: linear-gradient(135deg, #eef1ff 0%, #f6efff 50%, #eef6f7 100%);
+  --uf-glass: rgba(255, 255, 255, 0.55);
+  --uf-glass-strong: rgba(255, 255, 255, 0.82);
+  --uf-glass-border: rgba(255, 255, 255, 0.7);
+  --uf-shadow: 0 6px 24px rgba(30, 30, 60, 0.12), 0 1px 2px rgba(30, 30, 60, 0.08);
+  --uf-text: #1d1d2b;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --uf-frame: linear-gradient(135deg, #14141f 0%, #1b1626 50%, #121c1f 100%);
+    --uf-glass: rgba(40, 40, 56, 0.55);
+    --uf-glass-strong: rgba(52, 52, 72, 0.85);
+    --uf-glass-border: rgba(255, 255, 255, 0.08);
+    --uf-shadow: 0 6px 24px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
+    --uf-text: #ececf4;
+  }
+}
+
+/* ───────────────────────── Clutter off ───────────────────────── */
+#toolbar-menubar[inactive],
+#PersonalToolbar,
+#firefox-view-button,
+#alltabs-button,
+#fxa-toolbar-menu-button,
+#sidebar-button,
+#TabsToolbar .titlebar-spacer,
+#TabsToolbar .titlebar-buttonbox-container,
+#TabsToolbar .private-browsing-indicator-with-label,
+#tracking-protection-icon-container,
+#identity-permission-box,
+#page-action-buttons > :not(#star-button-box, #urlbar-zoom-button, #reader-mode-button),
+#urlbar-searchmode-switcher,
+.urlbar-go-button {
+  display: none !important;
+}
+
+/* ───────────────────────── Frame & top bar ───────────────────────── */
+#main-window,
+#navigator-toolbox,
+#nav-bar,
+#browser,
+#tabbrowser-tabbox,
+#tabbrowser-tabpanels {
+  background: transparent !important;
+  border: none !important;
+}
+#main-window {
+  background: var(--uf-frame) !important;
+}
+#navigator-toolbox {
+  border-bottom: none !important;
+}
+/* With the tab strip gone from the top, the nav-bar is the titlebar: make it draggable
+   and keep it clear of the macOS traffic lights. */
+#nav-bar {
+  -moz-window-dragging: drag;
+}
+@media (-moz-platform: macos) {
+  :root[customtitlebar]:not([sizemode="fullscreen"]) #nav-bar {
+    padding-inline-start: 76px !important;
+  }
+}
+#nav-bar {
+  min-height: 40px !important;
+  box-shadow: none !important;
+  border-top: none !important;
+  color: var(--uf-text) !important;
+}
+
+/* Quiet toolbar: buttons appear only when useful or on hover */
+#back-button[disabled="true"],
+#forward-button[disabled="true"],
+#identity-icon-label {
+  display: none !important;
+}
+#nav-bar #unified-extensions-button,
+#nav-bar #PanelUI-button,
+#nav-bar #downloads-button:not([attention]),
+#nav-bar #reload-button,
+#nav-bar #stop-button {
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+#nav-bar:hover #unified-extensions-button,
+#nav-bar:hover #PanelUI-button,
+#nav-bar:hover #downloads-button,
+#nav-bar:hover #reload-button,
+#nav-bar:hover #stop-button,
+#nav-bar :is(#unified-extensions-button, #PanelUI-button)[open] {
+  opacity: 1;
+}
+
+/* URL bar: centred glass pill */
+#urlbar-container {
+  max-width: 680px !important;
+  margin-inline: auto !important;
+}
+#urlbar-background {
+  background: var(--uf-glass-strong) !important;
+  border: 1px solid var(--uf-glass-border) !important;
+  border-radius: 10px !important;
+  box-shadow: var(--uf-shadow) !important;
+  backdrop-filter: blur(var(--uf-blur)) saturate(1.6);
+}
+#urlbar:not([focused]) #urlbar-input {
+  text-align: center !important;
+}
+/* Empty and unfocused (new tab / UltraFox Home): the bar steps back so the page's own search leads. */
+#urlbar:not([focused]):has(#urlbar-input:placeholder-shown) #urlbar-background {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+#urlbar:not([focused]) #urlbar-input::placeholder {
+  opacity: 0 !important;
+}
+
+/* Compact mode: top bar collapses to a thin strip, slides in on hover / focus */
+#navigator-toolbox:not(:hover, :focus-within) #nav-bar {
+  margin-top: calc(var(--uf-autohide-nav) * -36px) !important;
+  opacity: calc(1 - var(--uf-autohide-nav)) !important;
+}
+#nav-bar {
+  transition: margin-top 160ms ease, opacity 160ms ease !important;
+}
+
+/* ───────────────────────── Page as a rounded card ───────────────────────── */
+#tabbrowser-tabbox {
+  margin: 0 var(--uf-gap) var(--uf-gap) var(--uf-gap) !important;
+}
+#tabbrowser-tabpanels > .deck-selected,
+.browserSidebarContainer {
+  border-radius: var(--uf-radius) !important;
+  overflow: clip !important;
+  box-shadow: var(--uf-shadow) !important;
+}
+.browserStack > browser {
+  border-radius: var(--uf-radius) !important;
+}
+
+/* ───────────────────────── Tabs at the bottom ───────────────────────── */
+:root:not([chromehidden~="toolbar"], [inDOMFullscreen], [customizing]) #browser {
+  margin-bottom: var(--uf-tabbar-height) !important;
+}
+:root:not([chromehidden~="toolbar"], [inDOMFullscreen], [customizing]) #TabsToolbar {
+  position: fixed !important;
+  inset: auto 0 0 0 !important;
+  height: var(--uf-tabbar-height) !important;
+  z-index: 10 !important;
+  padding: 0 var(--uf-gap) 6px !important;
+  background: transparent !important;
+}
+:root[inDOMFullscreen] #TabsToolbar {
+  display: none !important;
+}
+
+/* The strip itself: one floating glass shelf */
+#TabsToolbar-customization-target {
+  background: var(--uf-glass) !important;
+  border: 1px solid var(--uf-glass-border) !important;
+  border-radius: calc(var(--uf-radius) + 2px) !important;
+  box-shadow: var(--uf-shadow) !important;
+  backdrop-filter: blur(var(--uf-blur)) saturate(1.6) !important;
+  padding: 0 4px !important;
+  align-items: center !important;
+}
+#TabsToolbar .toolbar-items {
+  align-items: stretch !important;
+}
+#tabbrowser-tabs {
+  border-inline-start: none !important;
+  padding-inline-start: 0 !important;
+  --tab-min-height: 30px;
+  --tab-block-margin: 4px;
+}
+
+/* Individual tabs: soft pills, selected one lifts; compact width like a dock */
+.tabbrowser-tab {
+  color: var(--uf-text) !important;
+}
+.tabbrowser-tab:not([pinned]) {
+  max-width: 210px !important;
+}
+.tabbrowser-tab .tab-label {
+  font-size: 12px !important;
+}
+/* Pages without a favicon still get an icon slot */
+.tabbrowser-tab:not([image], [busy], [pinned]) .tab-content::before {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-inline-end: 6px;
+  background: url("chrome://global/skin/icons/defaultFavicon.svg") center / 16px no-repeat;
+  -moz-context-properties: fill;
+  fill: currentColor;
+  opacity: 0.55;
+}
+.tabbrowser-tab .tab-background {
+  border-radius: 9px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+.tabbrowser-tab:hover > .tab-stack > .tab-background:not([selected]) {
+  background: color-mix(in srgb, var(--uf-text) 7%, transparent) !important;
+}
+.tabbrowser-tab[selected] .tab-background,
+.tabbrowser-tab[multiselected] .tab-background {
+  background: rgba(255, 255, 255, 0.92) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.10), 0 2px 10px rgba(0, 0, 0, 0.10) !important;
+}
+.tabbrowser-tab:not([pinned]) .tab-close-button {
+  opacity: 0;
+  transition: opacity 120ms;
+}
+.tabbrowser-tab:hover .tab-close-button,
+.tabbrowser-tab[selected] .tab-close-button {
+  opacity: 0.7;
+}
+
+/* Tab groups: identity lives in the label chip and Firefox's group underline; tabs stay quiet. */
+.tab-group-label {
+  border-radius: 8px !important;
+}
+/* Group labels: tinted chip with coloured text — quieter than the selected tab */
+.tab-group-label {
+  background-color: color-mix(in srgb, var(--tab-group-color) 22%, transparent) !important;
+  color: color-mix(in srgb, var(--tab-group-color) 80%, var(--uf-text)) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tab-group-color) 35%, transparent) !important;
+}
+tab-group[collapsed] .tab-group-label {
+  background-color: var(--tab-group-color) !important;
+  color: var(--tab-group-color-invert) !important;
+}
+@media (prefers-color-scheme: dark) {
+  .tab-group-label {
+    color: color-mix(in srgb, var(--tab-group-color) 75%, #fff) !important;
+  }
+  .tabbrowser-tab[selected] .tab-background {
+    background: rgba(255, 255, 255, 0.17) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 6px rgba(0, 0, 0, 0.35) !important;
+  }
+}
+tab-group .tab-group-line {
+  border-radius: 2px !important;
+}
+
+/* Tab context menus / group panels open upward naturally; nothing to do. */

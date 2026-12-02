@@ -1,0 +1,17 @@
+{
+  "name": "ultrafox",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A calm, Zen-like Firefox: glass UI, bottom tabs with groups, Spotlight search and an Obsidian-style home.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "TZ=Europe/Berlin node --test 'tests/unit/*.test.mjs'",
+    "lint": "web-ext lint --source-dir extension",
+    "build": "web-ext build --source-dir extension --overwrite-dest",
+    "start": "web-ext run --source-dir extension --firefox=/Applications/Firefox.app/Contents/MacOS/firefox --url about:newtab"
+  },
+  "devDependencies": {
+    "web-ext": "^8.0.0"
+  }
+}

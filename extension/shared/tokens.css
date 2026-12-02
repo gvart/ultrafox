@@ -1,0 +1,48 @@
+/* UltraFox design tokens — shared by home, spotlight and settings. Matches theme/userChrome.css. */
+:root {
+  color-scheme: light dark;
+  --uf-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  --uf-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --uf-accent: #6d8bff;
+  --uf-accent-text: #4a63d8;
+  /* Filled accent surfaces carry white text: keep ≥4.5:1 whatever accent the user picks. */
+  --uf-accent-strong: oklch(from var(--uf-accent) min(l, 0.54) c h);
+  --uf-accent-soft: color-mix(in srgb, var(--uf-accent) 20%, transparent);
+  --uf-blur: 28px;
+  --uf-radius: 16px;
+
+  --uf-frame: linear-gradient(135deg, #eef1ff 0%, #f6efff 50%, #eef6f7 100%);
+  --uf-glass: rgba(255, 255, 255, 0.52);
+  --uf-glass-strong: rgba(255, 255, 255, 0.78);
+  --uf-glass-border: rgba(255, 255, 255, 0.75);
+  --uf-hairline: rgba(20, 20, 50, 0.08);
+  --uf-chip: rgba(20, 20, 50, 0.05);
+  --uf-text: #1d1d2b;
+  --uf-text-dim: rgba(29, 29, 43, 0.78);
+  --uf-scrim: rgba(0, 0, 0, 0.18);
+  --uf-danger: #c2410c;
+  --uf-shadow: 0 8px 28px rgba(30, 30, 70, 0.10), 0 1px 2px rgba(30, 30, 70, 0.06);
+  --uf-shadow-lg: 0 24px 70px rgba(20, 20, 60, 0.28), 0 2px 6px rgba(20, 20, 60, 0.10);
+
+  --group-blue: #3d7bfd; --group-purple: #9a5cf5; --group-cyan: #13b5c8; --group-orange: #f2832c;
+  --group-yellow: #e4b510; --group-pink: #ec4f99; --group-green: #34b36b; --group-gray: #8b8f9a;
+  --group-grey: #8b8f9a; --group-red: #ef4a4a;
+  --uf-graph-bm: #e0912f;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --uf-accent-text: #9fb3ff;
+    --uf-frame: linear-gradient(135deg, #14141f 0%, #1b1626 50%, #121c1f 100%);
+    --uf-glass: rgba(34, 34, 50, 0.50);
+    --uf-glass-strong: rgba(40, 40, 58, 0.80);
+    --uf-glass-border: rgba(255, 255, 255, 0.09);
+    --uf-hairline: rgba(255, 255, 255, 0.08);
+    --uf-chip: rgba(255, 255, 255, 0.06);
+    --uf-text: #ececf4;
+    --uf-text-dim: rgba(236, 236, 244, 0.74);
+    --uf-scrim: rgba(0, 0, 0, 0.35);
+    --uf-danger: #ff8a7a;
+    --uf-shadow: 0 8px 28px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.3);
+    --uf-shadow-lg: 0 24px 70px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.3);
+  }
+}

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>UltraFox settings</title>
+  <link rel="icon" href="../icons/icon.svg">
+  <link rel="stylesheet" href="options.css">
+  <script type="module" src="options.js"></script>
+</head>
+<body>
+  <div id="wallpaper" aria-hidden="true"></div>
+  <main>
+    <header class="hero">
+      <img src="../icons/icon.svg" alt="" width="44" height="44">
+      <div>
+        <h1>UltraFox</h1>
+        <p>Home, Spotlight and calendar settings.</p>
+      </div>
+      <a class="home-link" href="../home/home.html">← Back to Home</a>
+    </header>
+
+    <section class="card">
+      <h2>Calendar feeds</h2>
+      <p class="hint">Paste a secret iCal (ICS) link — Google: <em>Settings → your calendar → Secret address in iCal format</em>.
+        iCloud: <em>Share calendar → Public calendar</em>. Read-only; refreshed every 30 minutes.</p>
+      <ul id="feeds" class="feeds"></ul>
+      <form id="feed-form" class="row">
+        <label class="field-label">Name
+          <input id="feed-name" type="text" placeholder="e.g. Personal" required maxlength="40">
+        </label>
+        <label class="field-label grow">iCal link
+          <input id="feed-url" type="url" placeholder="https://… or webcal://…" required>
+        </label>
+        <label class="field-label">Colour
+          <input id="feed-color" type="color" value="#6d8bff">
+        </label>
+        <button type="submit" class="primary">Add feed</button>
+      </form>
+      <p id="feed-status" class="status" role="status"></p>
+    </section>
+
+    <section class="card">
+      <h2>Look</h2>
+      <div class="field">
+        <span class="label">Wallpaper</span>
+        <div id="wallpapers" class="swatches" role="radiogroup" aria-label="Wallpaper"></div>
+        <label class="file-btn">Use my image… <input id="wallpaper-file" type="file" accept="image/*" hidden></label>
+      </div>
+      <div class="field">
+        <span class="label">Accent colour</span>
+        <div id="accents" class="swatches" role="radiogroup" aria-label="Accent colour"></div>
+        <label class="file-btn custom-color">Custom… <input id="accent" type="color" aria-label="Custom accent colour"></label>
+      </div>
+      <div class="field">
+        <span class="label">Home panels</span>
+        <label><input type="checkbox" data-panel="bookmarks"> Bookmarks</label>
+        <label><input type="checkbox" data-panel="calendar"> Calendar</label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Notes &amp; backup</h2>
+      <p class="warning"><strong>Notes live only in this browser.</strong> Uninstalling UltraFox deletes them — export regularly.</p>
+      <div class="row wrap">
+        <button id="export-md" type="button" class="primary">Export notes (.zip of Markdown)</button>
+        <label class="file-btn">Import .md files… <input id="import-md" type="file" accept=".md,.markdown,text/markdown,text/plain" multiple hidden></label>
+      </div>
+      <div class="row wrap secondary">
+        <span class="hint-inline">Everything (notes + settings):</span>
+        <button id="backup" type="button" class="link-btn">Download backup</button>
+        <span aria-hidden="true">·</span>
+        <label class="link-btn">Restore backup… <input id="restore" type="file" accept="application/json,.json" hidden></label>
+      </div>
+      <p id="backup-status" class="status" role="status"></p>
+    </section>
+
+    <section class="card">
+      <h2>Spotlight &amp; theme</h2>
+      <p>Spotlight opens with <kbd id="shortcut">⌥K</kbd>. Change it in <em>about:addons</em> → gear menu → <em>Manage Extension Shortcuts</em>.
+        On the home page you can also press <kbd>/</kbd>.</p>
+      <p>Tabs at the bottom and the glass browser frame come from the UltraFox <strong>theme</strong>, which add-ons can’t install.
+        Get it from the <a href="https://github.com/gvart/ultrafox#install" target="_blank" rel="noopener">project’s GitHub page</a> and run <code>scripts/install.sh</code>.</p>
+    </section>
+  </main>
+</body>
+</html>

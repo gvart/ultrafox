@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Home</title>
+  <link rel="icon" href="../icons/icon.svg">
+  <link rel="stylesheet" href="home.css">
+  <script type="module" src="home.js"></script>
+</head>
+<body data-view="dashboard">
+  <div id="wallpaper" aria-hidden="true"></div>
+
+  <header class="top">
+    <div class="clock"><time id="time"></time><span id="date"></span></div>
+    <button id="search-trigger" class="search-trigger" type="button" title="Search everything (⌥K, or / on this page)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+      <span>Search everything…</span>
+      <kbd id="shortcut-hint">⌥K</kbd>
+    </button>
+  </header>
+
+  <main id="dashboard" class="grid">
+    <section class="card" id="bookmarks-panel" aria-label="Bookmarks">
+      <header class="card-head">
+        <h2>Bookmarks</h2>
+      </header>
+      <div class="note-list-head">
+        <input id="bm-filter" class="filter" type="search" placeholder="Filter bookmarks" aria-label="Filter bookmarks">
+      </div>
+      <div id="bm-tree" class="scroll" role="tree"></div>
+    </section>
+
+    <section class="card notes" id="notes-panel" aria-label="Notes">
+      <aside class="note-list">
+        <header class="card-head">
+          <h2>Notes</h2>
+          <button id="note-new" class="icon-btn" type="button" title="New note (⌥N)" aria-label="New note">+</button>
+        </header>
+        <div class="note-list-head">
+          <input id="note-filter" class="filter" type="search" placeholder="Filter notes" aria-label="Filter notes">
+        </div>
+        <ul id="note-items" class="scroll"></ul>
+      </aside>
+      <div class="note-main">
+          <span class="edit-hint">Editing · ⌘E to finish</span>
+        <header class="note-head">
+          <input id="note-title" class="note-title" type="text" placeholder="Untitled" aria-label="Note title">
+          <button id="note-mode" class="icon-btn subtle" type="button" aria-pressed="false" title="Edit (⌘E)" aria-label="Edit note">
+            <svg class="i-edit" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg>
+          </button>
+          <button id="note-delete" class="icon-btn subtle" type="button" title="Delete note" aria-label="Delete note">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg>
+          </button>
+        </header>
+        <div class="note-body">
+          <textarea id="note-editor" spellcheck="false" placeholder="Write in markdown. Link with [[Note title]] or [[Bookmark title]]."></textarea>
+          <article id="note-preview" class="md scroll"></article>
+          <ul id="link-suggest" class="suggest" role="listbox" hidden></ul>
+        </div>
+        <footer class="backlinks">
+          <h3>Backlinks <span id="backlink-count"></span></h3>
+          <ul id="backlink-items"></ul>
+        </footer>
+        <div id="notes-empty" class="empty" hidden>
+          <p>No notes yet.</p>
+          <button id="note-first" type="button" class="primary">Create your first note</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="calendar-panel" aria-label="Calendar">
+      <header class="card-head">
+        <h2>Calendar</h2>
+        <span id="cal-warning" class="warn" hidden title="">!</span>
+        <div class="month-nav">
+          <button type="button" class="today-btn" id="cal-today" hidden>Today</button>
+          <button class="icon-btn subtle" id="cal-prev" type="button" aria-label="Previous month">‹</button>
+          <span id="cal-title" aria-live="polite"></span>
+          <button class="icon-btn subtle" id="cal-next" type="button" aria-label="Next month">›</button>
+        </div>
+      </header>
+      <div id="cal-grid" class="cal-grid" role="grid"></div>
+      <div class="agenda-head"><h3 class="agenda-title" id="agenda-title">Next 7 days</h3><span id="feed-legend" class="feed-legend"></span></div>
+      <ol id="agenda" class="agenda scroll"></ol>
+      <p id="cal-empty" class="hint-text" hidden>Add an iCal (ICS) link in <a href="#" data-open-settings>settings</a> to see your events.</p>
+    </section>
+  </main>
+
+  <main id="graph-view" hidden>
+    <canvas id="graph-canvas" role="img" aria-label="Graph of notes and the bookmarks they link to. Use the node list to open one."></canvas>
+    <ul id="graph-nodes" class="graph-nodes" aria-label="Graph nodes"></ul>
+    <div class="graph-controls card">
+      <span class="legend"><span class="note"><i></i>Notes</span><span class="bm"><i></i>Bookmarks</span><span class="folder" id="legend-folder" hidden><i></i>Folders</span></span>
+      <label><input type="checkbox" id="graph-all-bm"> Show all bookmarks</label>
+      <span class="zoom"><button type="button" id="graph-zoom-out" aria-label="Zoom out">−</button><button type="button" id="graph-fit" title="Fit the graph to the view">Fit</button><button type="button" id="graph-zoom-in" aria-label="Zoom in">+</button></span>
+      <span class="hint-text" style="padding:0">Drag · scroll to zoom · click to open</span>
+    </div>
+  </main>
+
+  <nav class="dock" aria-label="Views">
+    <button type="button" data-view="dashboard" aria-pressed="true">Dashboard</button>
+    <button type="button" data-view="graph" aria-pressed="false">Graph</button>
+    <button type="button" data-open-settings aria-label="Settings" title="Settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+  </nav>
+</body>
+</html>

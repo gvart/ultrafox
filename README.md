@@ -1,0 +1,103 @@
+# UltraFox
+
+A calm, Zen-like Firefox: glass UI, **tabs and tab groups at the bottom**, a **Spotlight-style search**
+over everything, and a **home page** that holds your notes, calendar and bookmarks, linked Obsidian-style.
+
+![Home](docs/screenshots/home.png)
+
+| Spotlight | Graph (dark) | Home (dark) |
+|---|---|---|
+| ![Spotlight](docs/screenshots/spotlight.png) | ![Graph](docs/screenshots/graph.png) | ![Home, dark](docs/screenshots/home-dark.png) |
+
+UltraFox has two parts. Firefox add-ons can't restyle the browser window itself, so the window styling ships separately as a theme.
+
+| Part | What you get | Install |
+|---|---|---|
+| **Extension** | Home page (notes · calendar · bookmarks · graph), Spotlight, settings | Firefox Add-ons (AMO), or a release `.zip` |
+| **Theme** | Tabs at the bottom, clutter hidden, the page shown as a rounded card, glass tab strip | `scripts/install.sh` |
+
+## Features
+
+- **Spotlight (⌥K).** Searches open tabs, tab groups, bookmarks, history (last 90 days), notes, calendar events and actions in one place,
+  with fuzzy matching. Use ↑/↓ to move, ↵ to open, ⌘↵ to open in a new tab, and ⌥←/⌥→ to switch scope. The prefixes `t:` `b:` `h:` `n:` `e:` `>` limit the search to tabs, bookmarks, history, notes, events or actions.
+  Events open their meeting link ("Join call").
+  It works on any page: on `about:` pages, AMO, PDFs and similar pages it opens as a small window instead. On the home page you can also press `/`.
+- **Notes.** Markdown with `[[wikilinks]]` to notes *and* bookmarks, `[[target|alias]]`, task lists, backlinks,
+  and `[[` autocomplete. Renaming a note updates the links that point to it. Export everything as a `.zip` of `.md` files, ready for an Obsidian vault.
+- **Graph.** A force-directed map of notes and the bookmarks they link to, with an option to show all bookmarks grouped by folder.
+  Zoom buttons and a keyboard-reachable node list (Tab, then Enter to open).
+- **Calendar.** Read-only iCal (ICS) feeds from Google, iCloud, Outlook or anything else, refreshed every 30 minutes.
+  It shows a month grid and a 7-day agenda with "Join call" links. Handles time zones, all-day and multi-day events, recurrence
+  (daily, weekly, monthly, yearly, nth weekday, last day of month), EXDATE and moved occurrences.
+- **Bookmarks.** A tree of every bookmark with a filter, kept up to date as bookmarks change.
+- **Theme.** A compact top bar, a centred URL pill, a floating glass tab strip at the bottom with native Firefox tab groups, and light and dark modes.
+  Opt-in compact mode hides the top bar until you hover over it.
+
+## Install
+
+### Extension
+- **From AMO:** *(link once published)*
+- **From source (temporary, for development):**
+  ```sh
+  npm install
+  npm start            # launches Firefox with the extension loaded
+  ```
+  To load it by hand: open `about:debugging` → *This Firefox* → *Load Temporary Add-on…* → `extension/manifest.json`.
+
+When you install it, Firefox asks whether to keep the new tab page and homepage that UltraFox sets. Choose **Keep**.
+
+### Theme (bottom tabs and glass frame)
+```sh
+git clone https://github.com/gvart/ultrafox && cd ultrafox
+scripts/install.sh            # pick a profile; restart Firefox
+scripts/uninstall.sh <profile-dir>
+```
+The installer never overwrites anything:
+- An existing `chrome/` folder is moved to `chrome.bak-<timestamp>`.
+- Its prefs go into `user.js` between `// >>> ultrafox` markers.
+- Uninstalling restores both.
+
+To change the look, edit the variables at the top of `theme/userChrome.css`:
+
+| Variable | Controls |
+|---|---|
+| `--uf-tabbar-height` | Height of the bottom tab strip |
+| `--uf-gap` | Frame around the page card |
+| `--uf-radius` | Corner radius |
+| `--uf-blur` | Glass blur |
+| `--uf-autohide-nav: 1` | Turns on compact mode |
+
+> Uninstalling the theme leaves the prefs it set (in `prefs.js`) as they are. Reset any you don't want in `about:config`.
+
+## Privacy
+
+UltraFox collects nothing and has no server:
+- **Notes and settings** stay in the extension's local storage. ⚠️ Uninstalling the extension deletes your notes, so use *Settings → Export* or *Download full backup*.
+- **Calendar feeds** are fetched straight from the URL you add. Permission is requested for that host only, when you add the feed.
+
+## Develop
+
+```sh
+npm test         # unit tests: ICS/recurrence, markdown, wikilinks, fuzzy ranking, zip, URL safety
+npm run lint     # web-ext lint
+npm run build    # web-ext-artifacts/ultrafox-<version>.zip
+```
+
+`tests/e2e/` drives a real Firefox through Marionette in a throwaway profile:
+1. Installs the theme and the add-on.
+2. Seeds bookmarks, ICS feeds and notes.
+3. Presses the real ⌥K shortcut and saves screenshots.
+
+See `tests/e2e/README.md`.
+
+The design lives in [docs/SPEC.md](docs/SPEC.md).
+
+## Publish to AMO
+
+1. `npm run build`.
+2. Upload `web-ext-artifacts/ultrafox-*.zip` at <https://addons.mozilla.org/developers/>. The source is plain ES modules with no build step and no minified code.
+3. In the listing, say up front that UltraFox replaces the new tab page and homepage. AMO policy requires this.
+
+## License
+
+MIT
