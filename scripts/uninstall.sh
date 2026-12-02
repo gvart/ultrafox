@@ -29,4 +29,5 @@ if [ -f "$USERJS" ]; then
   if [ -s "$TMP" ]; then mv "$TMP" "$USERJS"; else rm -f "$TMP" "$USERJS"; fi
   echo "Removed UltraFox prefs block from user.js"
 fi
+echo "Prefs it set stay in prefs.js (e.g. widget.macos.native-context-menus, browser.tabs.closeWindowWithLastTab): reset them in about:config if you like."
 echo "Done."
