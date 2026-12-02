@@ -217,9 +217,16 @@ import and backup (a JSON snapshot), a note about the shortcut, and the one-line
   Firefox keeps a group's label when all its tabs are hidden, so the theme hides labels of groups with no visible tab.
 - **Spotlight:** the Tabs section lists the current workspace's tabs first; tabs from other workspaces are labelled
   (`💼 Work · example.com`), and opening one switches to its workspace. The empty-query launcher shows only current-workspace tabs.
-- **Limits:** with Firefox's default `browser.tabs.closeWindowWithLastTab`, closing the last visible tab closes the window,
-  including other workspaces' hidden tabs (they come back with *Reopen closed window*). Firefox shows a one-time
-  "An extension is hiding some of your tabs" notice the first time tabs are hidden.
+- **Last visible tab:** with Firefox's default `browser.tabs.closeWindowWithLastTab`, closing a window's last *visible* tab
+  closes the window, hidden tabs included, and no event comes before it. So on `windows.onRemoved`, if the closed window
+  (from `sessions.getRecentlyClosed`) showed exactly one unpinned tab next to hidden ones, it is restored with
+  `sessions.restore` and only that tab is dropped: the window briefly closes and reopens.
+  Checked on Firefox 161: a deliberate close (⇧⌘W) of such a window is indistinguishable (same `tabs.onRemoved` events, all with
+  `isWindowClosing: true`, same closed-window entry), so it also comes back without the tab that was showing; the hidden tabs
+  are never lost. Quitting (⌘Q) records no closed window, so nothing reopens and shutdown isn't delayed (verified: exits in
+  under a second). Outside macOS, closing the last window quits Firefox, so the restore is skipped when no normal window is left.
+  Setting the pref to `false` avoids the round trip.
+- Firefox shows a one-time "An extension is hiding some of your tabs" notice the first time tabs are hidden.
 
 ## 7. Repository and release
 

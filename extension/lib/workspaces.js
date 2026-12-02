@@ -136,6 +136,38 @@ async function applyActive(id, preferTabId) {
   await updateButton();
 }
 
+/**
+ * Firefox closes a window when its last *visible* tab closes, taking other workspaces' hidden tabs with it.
+ * When a window that showed a single tab next to hidden ones goes away, bring it back from the session and drop
+ * only that one tab. Firefox reports a deliberate close of such a window identically (same events, same session entry),
+ * so it comes back too, minus the tab that was showing. Quitting doesn't record closed windows, so it never restores.
+ */
+export async function onWindowRemoved() {
+  const since = Date.now() - 3000;
+  let win = null;
+  // The session store records the closed window a moment after the event.
+  for (let i = 0; i < 20 && !win; i++) {
+    const [entry] = await browser.sessions.getRecentlyClosed({ maxResults: 1 });
+    if (entry?.window && entry.lastModified >= since) win = entry.window;
+    else await new Promise((r) => setTimeout(r, 100));
+  }
+  if (!win || win.incognito || (win.type && win.type !== 'normal')) return;
+  // Outside macOS, closing the last window quits Firefox: never fight that.
+  if ((await browser.runtime.getPlatformInfo()).os !== 'mac' && !(await browser.windows.getAll({ windowTypes: ['normal'] })).length) return;
+  const shownAt = win.tabs.map((t, i) => (t.hidden ? -1 : i)).filter((i) => i >= 0);
+  if (shownAt.length !== 1 || win.tabs[shownAt[0]].pinned || !win.tabs.some((t) => t.hidden)) return;
+  const restored = (await browser.sessions.restore(win.sessionId))?.window;
+  const closed = restored?.tabs[shownAt[0]];
+  if (!closed) return;
+  await serial(async () => {
+    const { active } = await getState();
+    const t = await browser.tabs.create({ windowId: restored.id, active: true });
+    await assign(t.id, active);
+    await browser.tabs.remove(closed.id);
+    await applyActive(active);
+  });
+}
+
 /** Re-apply the stored active workspace (startup, install, reload). */
 export const applyStored = () => serial(async () => applyActive((await getState()).active));
 

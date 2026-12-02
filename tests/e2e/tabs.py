@@ -150,6 +150,18 @@ await browser.runtime.sendMessage({type:'ws:delete', id:list[2].id}); return bro
 check('deleting a workspace moves its tabs to the previous one', [x['name'] + ':' + str(x['tabs']) for x in st['list']] == [f'Home:{len(home)}', 'Work:2'] and st['active'] == st['list'][1]['id'], st)
 alt('1')
 
+# Closing a workspace's only visible tab must not take the window's hidden tabs with it (Firefox closes the window).
+bx("await browser.windows.create({url:'https://example.com/?solo'}); return 1"); time.sleep(2)  # joins Home
+alt('2')  # in the new window, Work has no tab yet: a new one opens and ?solo is hidden
+m.ctx('chrome')
+m.js("""const w=[...Services.wm.getEnumerator('navigator:browser')].find(w=>w.gBrowser.tabs.some(t=>t.linkedBrowser.currentURI.spec.endsWith('?solo')));
+w.gBrowser.removeTab(w.gBrowser.selectedTab);"""); time.sleep(3)
+st = bx("""const [t]=await browser.tabs.query({url:'https://example.com/?solo'}); if (!t) return 'solo tab gone';
+const ts=await browser.tabs.query({windowId:t.windowId}); return ts.map(x=>[x.url.replace(/^moz-extension:\\/\\/[^/]+\\//,'ext:'), x.hidden])""")
+check('closing the last visible tab keeps the other workspaces\' tabs in that window',
+      isinstance(st, list) and ['https://example.com/?solo', True] in st and any(not h for _, h in st), st)
+alt('1')
+
 # settings: Tabs section
 bx("location.reload(); return 1"); time.sleep(1.5)
 bx("document.getElementById('tabs').scrollIntoView({block:'center'}); return 1"); time.sleep(0.5)

@@ -280,6 +280,7 @@ browser.runtime.onInstalled.addListener(() => applyBrowserTheme());
 browser.tabs.onCreated.addListener(ws.onTabCreated);
 browser.tabs.onRemoved.addListener(ws.onTabRemoved);
 browser.tabs.onActivated.addListener(ws.onTabActivated);
+browser.windows.onRemoved.addListener(ws.onWindowRemoved);
 browser.runtime.onStartup.addListener(ws.applyStored);
 browser.runtime.onInstalled.addListener(ws.applyStored);
 

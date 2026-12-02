@@ -32,8 +32,9 @@ UltraFox has two parts. Firefox add-ons can't restyle the browser window itself,
 - **Workspaces.** Zen-style sets of tabs: each workspace keeps its own tabs and tab groups, pinned tabs show in all of them.
   Switch with ⌥1–⌥9, the workspace button in the tab strip (its popup creates, renames, sets an emoji, reorders and deletes),
   or Spotlight (`w:`, *New workspace*, *Move tab to …*). On Linux the shortcuts are ⌥⇧1–9, because Alt+digit already picks tabs there.
-  Deleting a workspace moves its tabs to the previous one. Tip: set `browser.tabs.closeWindowWithLastTab` to `false` in
-  `about:config`, otherwise closing the last tab of a workspace closes the window with the other workspaces' tabs.
+  Deleting a workspace moves its tabs to the previous one. Closing a workspace's last tab makes Firefox close the window;
+  UltraFox reopens it at once so the other workspaces' tabs survive (set `browser.tabs.closeWindowWithLastTab` to `false`
+  in `about:config` to avoid the flicker).
 - **Bookmarks.** A tree of every bookmark with a filter, kept up to date as bookmarks change.
 - **Theme.** A compact top bar, a centred URL pill, a floating glass tab strip at the bottom with native Firefox tab groups, and light and dark modes.
   Opt-in compact mode hides the top bar until you hover over it.
