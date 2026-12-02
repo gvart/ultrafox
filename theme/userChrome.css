@@ -262,4 +262,172 @@ tab-group .tab-group-line {
   border-radius: 2px !important;
 }
 
-/* Tab context menus / group panels open upward naturally; nothing to do. */
+/* ───────────────────────── Right-click menus ─────────────────────────
+   The page and tab menus (and their submenus) as glass cards like Spotlight. On macOS this needs
+   widget.macos.native-context-menus=false (user.js): native menus ignore userChrome.css. */
+:is(#contentAreaContextMenu, #tabContextMenu) {
+  --uf-menu-accent: var(--lwt-tab-line-color, var(--uf-accent));  /* the add-on's accent when it colours Firefox */
+  --panel-background-color: rgba(255, 255, 255, 0.78);
+  --panel-text-color: var(--uf-text);
+  --panel-border-color: rgba(20, 20, 50, 0.10);
+  --panel-border-radius: 12px;
+  --panel-padding-block: 5px;
+  --panel-padding: 5px;
+  --panel-separator-color: rgba(20, 20, 50, 0.08);
+  --menuitem-border-radius: 8px;
+  --menuitem-padding-block: 5px;
+  --menuitem-padding-inline: 10px;
+  --menuitem-margin: 0;
+  --menuitem-icon-fill: currentColor;
+  --uf-menu-dim: rgba(29, 29, 43, 0.55);
+}
+@media (prefers-color-scheme: dark) {
+  :is(#contentAreaContextMenu, #tabContextMenu) {
+    --panel-background-color: rgba(40, 40, 58, 0.80);
+    --panel-border-color: rgba(255, 255, 255, 0.10);
+    --panel-separator-color: rgba(255, 255, 255, 0.08);
+    --uf-menu-dim: rgba(236, 236, 244, 0.55);
+  }
+}
+/* No vibrancy outside macOS: a nearly opaque card with a soft shadow instead. */
+@media not (-moz-platform: macos) {
+  :is(#contentAreaContextMenu, #tabContextMenu) {
+    --panel-background-color: color-mix(in srgb, var(--uf-glass-strong) 25%, Canvas);
+    --panel-box-shadow: 0 10px 30px rgba(20, 20, 60, 0.18), 0 1px 3px rgba(20, 20, 60, 0.10);
+  }
+}
+:is(#contentAreaContextMenu, #tabContextMenu),
+:is(#contentAreaContextMenu, #tabContextMenu) menupopup {
+  font: 13px / 1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif !important;
+  --menuitem-icon-fill: currentColor;
+}
+:is(#contentAreaContextMenu, #tabContextMenu) :is(menu, menuitem) {
+  min-height: 26px;
+  &[_moz-menuactive]:not([disabled]) {
+    color: var(--uf-text) !important;
+    background-color: color-mix(in srgb, var(--uf-menu-accent) 20%, transparent) !important;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--uf-menu-accent) 35%, transparent);
+  }
+  &[disabled] {
+    color: var(--uf-text) !important;
+    opacity: 0.4;
+  }
+  > .menu-icon { opacity: 0.7; }
+  > .menu-accel { color: var(--uf-menu-dim) !important; font-size: 12px; }
+}
+:is(#contentAreaContextMenu, #tabContextMenu) menuseparator {
+  padding-block: 4px !important;
+  margin-inline: 10px !important;
+}
+/* Submenu arrow: a thin chevron */
+:is(#contentAreaContextMenu, #tabContextMenu) menu::after {
+  content: "";
+  background: none !important;
+  width: 5px !important;
+  height: 5px !important;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+  opacity: 0.5;
+  margin-inline: 16px 3px !important;
+}
+:is(#contentAreaContextMenu, #tabContextMenu) menu:-moz-locale-dir(rtl)::after {
+  transform: rotate(135deg);
+}
+
+/* Trimmed to what people use. Each group comes back with a boolean pref in about:config
+   (ultrafox.menu.ai / .send / .keyboard / .page / .links / .tabs = true); the change applies right away. */
+@media not -moz-pref("ultrafox.menu.ai") {
+  #context-ask-chat, #context-create-aitab, #context-openlinksmartwindow, #context-previewlink,
+  #context-visual-search, #context-use-mini-window, #context-translate-selection, #context-turn-on-highlight-menu {
+    display: none !important;
+  }
+}
+@media not -moz-pref("ultrafox.menu.send") {
+  #context-sendpagetodevice, #context-sendlinktodevice,
+  #context-sendimage, #context-sendvideo, #context-sendaudio {
+    display: none !important;
+  }
+}
+/* Things done with the keyboard or toolbar anyway (⌘C, ⌘Z, ⌘D, ⌘S, ⌘R…) */
+@media not -moz-pref("ultrafox.menu.keyboard") {
+  #context-navigation, #context-back, #context-forward, #context-reload, #context-stop,
+  #context-bookmarkpage, #context-savepage, #context-take-screenshot,
+  #context-undo, #context-redo, #context-cut, #context-copy, #context-paste, #context-paste-no-formatting,
+  #context-delete, #context-selectall, #context-print-selection {
+    display: none !important;
+  }
+}
+@media not -moz-pref("ultrafox.menu.page") {
+  #context-viewpartialsource-selection, #context-viewimageinfo, #context-viewimagedesc, #context-setDesktopBackground,
+  #context-bidi-text-direction-toggle, #context-bidi-page-direction-toggle, #frame,
+  #context-media-playbackrate, #context-media-loop, #context-media-hidecontrols, #context-media-showcontrols,
+  #context-media-eme-learnmore, #context-copy-link-to-highlight, #context-copy-clean-link-to-highlight {
+    display: none !important;
+  }
+}
+@media not -moz-pref("ultrafox.menu.links") {
+  #context-openlinkincurrent, #context-openlinkincontainertab, #context-openlinkinusercontext-menu,
+  #context-openlink, #context-openlinkprivate, #context-savelink, #context-stripOnShareLink {
+    display: none !important;
+  }
+}
+@media not -moz-pref("ultrafox.menu.tabs") {
+  #context_askChat, #context_askChatSummarize, #context_createAITab,
+  #context_bookmarkTab, #context_bookmarkSelectedTabs, #context_moveTabOptions, #context_reopenInContainer,
+  #context_selectAllTabs, #context_shareSelectedTabs, #tabContextMenu > .share-tab-url-item, #context_sendTabToDevice,
+  #context_closeDuplicateTabs, #context_undoCloseTab,
+  #context_aiSeparator, #context_shareSelectedTabsSeparator, #context_sendTabToDeviceSeparator,
+  #tabContextMenu:not(:has(> :is(#context_addNote, #context_editNote):not([hidden]))) > #context_tabToolsSeparator {
+    display: none !important;
+  }
+}
+
+/* Separators. Firefox shows a separator when the group above it has a visible item, but it only knows
+   about its own hiding. So: hide a separator once the items above it (back to the previous separator)
+   are all hidden here too. */
+@media not -moz-pref("ultrafox.menu.keyboard") {
+  #context-sep-navigation, #context-sep-redo,
+  #contentAreaContextMenu:not(:has(> :is(#fill-login, #fill-login-generated-password, #use-relay-mask, #manage-saved-logins):not([hidden]))) > #passwordmgr-items-separator,
+  #contentAreaContextMenu:not(:has(> :is(#context-pdfjs-comment-selection, #context-pdfjs-highlight-selection, #context-reveal-password):not([hidden]))) > #context-sep-selectall,
+  #contentAreaContextMenu:has(> #context-use-mini-window[hidden]) > #context-sep-screenshots {
+    display: none !important;
+  }
+}
+@media not -moz-pref("ultrafox.menu.ai") {
+  #contentAreaContextMenu:not(:has(> :is(#context-add-engine, #context-searchselect, #context-searchselect-private):not([hidden]))) > #frame-sep,
+  #contentAreaContextMenu:has(> #context-take-screenshot[hidden]) > #context-sep-screenshots {
+    display: none !important;
+  }
+  @media not -moz-pref("ultrafox.menu.keyboard") {
+    #context-sep-screenshots { display: none !important; }
+  }
+}
+@media not -moz-pref("ultrafox.menu.send") {
+  #context-sep-sendlinktodevice, #context-media-eme-separator {
+    display: none !important;
+  }
+}
+@media not -moz-pref("ultrafox.menu.page") {
+  #context-sep-sharing, #spell-separator, #inspect-separator, #context-media-eme-separator,
+  #context-media-eme-learnmore + menuseparator,
+  #contentAreaContextMenu:has(> #context-remove-highlight[hidden]) > #context-sep-highlights {
+    display: none !important;
+  }
+}
+/* Nothing visible after the last separator: hide it (add-on items, appended at the end, count). */
+@media not -moz-pref("ultrafox.menu.send") {
+  #context-sep-sendpagetodevice:not(:has(~ :is(menu, menuitem):not([hidden], #context-sendpagetodevice))) {
+    display: none !important;
+  }
+  @media not -moz-pref("ultrafox.menu.page") {
+    #context-sep-sendpagetodevice:not(:has(~ :is(menu, menuitem):not([hidden], #context-sendpagetodevice, #context-media-eme-learnmore))) {
+      display: none !important;
+    }
+  }
+}
+@media not -moz-pref("ultrafox.menu.page") {
+  #context-sep-sendpagetodevice:not(:has(~ :is(menu, menuitem):not([hidden], #context-media-eme-learnmore))) {
+    display: none !important;
+  }
+}

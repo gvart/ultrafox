@@ -9,3 +9,4 @@ user_pref("browser.uidensity", 1);
 user_pref("browser.compactmode.show", true);
 user_pref("extensions.pocket.enabled", false);
 user_pref("browser.tabs.firefox-view", false);
+user_pref("widget.macos.native-context-menus", false);
