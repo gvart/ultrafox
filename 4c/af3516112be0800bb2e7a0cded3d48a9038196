@@ -1,0 +1,30 @@
+extension/shared/toast.js
+  s_e513e924d7e74b::t_c39c13e125b45d 3-4,15-22,26,40-45,51
+extension/home/home.css
+  s_e513e924d7e74b::t_683afe1824be65 153-154,158
+  s_e513e924d7e74b::t_4266fd6025b327 148-152,155-157,159-208
+extension/home/bm-menu.js
+  s_e513e924d7e74b::t_b51a64d815c649 152
+  s_e513e924d7e74b::t_c409f6c5870332 1-151,153-155
+extension/home/home.html
+  s_e513e924d7e74b::t_4266fd6025b327 38
+extension/home/bookmarks.js
+  s_e513e924d7e74b::t_1025fad17e77a9 1-2,4-6,9-15,22-24,33,42-63,71,76-77,80-83,99,101,113,141-143,158-162,165-168,173-175,177,182-361
+  s_e513e924d7e74b::t_2a835b6d0efe8a 362
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "4caf3516112be0800bb2e7a0cded3d48a9038196",
+  "prompts": {},
+  "sessions": {
+    "s_e513e924d7e74b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "823737ca-5ae9-4c64-9cb8-b219834acd80",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Vladlen Gladis <vladlen.gladis@deliveryhero.com>"
+    }
+  }
+}
