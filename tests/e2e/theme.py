@@ -81,19 +81,45 @@ g = m.js(GEOM)
 check('back from fullscreen the page is a card again', g['tabbox'][0] > 0 and g['radius'] != '0px', g)
 m.js("gBrowser.removeTab(gBrowser.selectedTab, {animate:false})")
 
-# ── see-through glass frame (macOS vibrancy) ──
-# Screenshots don't show native vibrancy: check that the frame lets it through and keeps a tint, and that it
-# falls back to the opaque frame with the pref off.
-GLASS = """const b=document.body, cs=(e,p)=>getComputedStyle(e,p||null);
+# ── see-through glass frame (macOS vibrancy): the aquarium ──
+# Screenshots don't show native vibrancy: check that nothing opaque sits over it (every frame layer clear, light
+# frosted fills only, the page card solid), that the layer uses the sidebar material under a faint tint, and that
+# it falls back to the opaque frame with the pref off. A debug colour on the layer must show all around the card.
+GLASS = """const b=document.body, cs=(e,p)=>getComputedStyle(e,p||null), q=s=>document.querySelector(s);
+const alpha=c=>{const m=/rgba?\\((.*)\\)/.exec(c); if(!m) return /\\/ ([\\d.]+)\\)/.test(c)?+/\\/ ([\\d.]+)\\)/.exec(c)[1]:1; const p=m[1].split(','); return p.length>3?+p[3]:1};
+const frame=['html','body','#navigator-toolbox','#nav-bar','#TabsToolbar','#tabbrowser-tabs','#browser','#tabbrowser-tabbox','#tabbrowser-tabpanels','.browserStack'];
 return {root:cs(document.documentElement).backgroundColor+' '+cs(document.documentElement).backgroundImage, body:cs(b).backgroundColor+' '+cs(b).backgroundImage,
-  glass:cs(b,'::after').appearance+' '+cs(b,'::after').zIndex, tint:cs(b,'::before').backgroundColor}"""
+  opaque:frame.filter(s=>alpha(cs(q(s)).backgroundColor)>0 || cs(q(s)).backgroundImage!='none'),
+  glass:cs(b,'::after').appearance+' '+cs(b,'::after').zIndex, tint:alpha(cs(b,'::before').backgroundColor),
+  shelf:alpha(cs(q('#TabsToolbar-customization-target')).backgroundColor), tab:alpha(cs(q('.tabbrowser-tab[selected] .tab-background')).backgroundColor),
+  url:alpha(cs(q('#urlbar > .urlbar-background')).backgroundColor), card:alpha(cs(q('#tabbrowser-tabpanels > .deck-selected .browserContainer')).backgroundColor)}"""
 if m.js("return AppConstants.platform") == 'macosx':
+    m.js("""const P=Services.scriptSecurityManager.getSystemPrincipal();
+gBrowser.selectedTab=gBrowser.addTab('data:text/html,<title>Card</title>card', {triggeringPrincipal:P});""")
+    time.sleep(1.5); m.js("gBrowser.selectedBrowser.focus()"); time.sleep(0.3)
     g = m.js(GLASS)
-    check('glass: the frame is see-through over native vibrancy, with a tint',
-          g['root'] == g['body'] == 'rgba(0, 0, 0, 0) none' and g['glass'] == 'auto -2' and '/ 0.45)' in g['tint'], g)
+    check('glass: no opaque layer over the vibrancy in the frame', g['root'] == g['body'] == 'rgba(0, 0, 0, 0) none' and not g['opaque'] and g['glass'] == 'auto -2', g)
+    check('glass: a faint tint (10-15%) and light frosted fills only', 0.10 <= g['tint'] <= 0.15 and g['shelf'] <= 0.12 and 0.1 <= g['tab'] <= 0.4 and 0.1 <= g['url'] <= 0.4, g)
+    check('glass: the page card stays solid', g['card'] == 1, g)
+    m.js("gURLBar.focus()"); time.sleep(0.3)
+    check('glass: the URL bar is solid while typing, its text without the glow', m.js(GLASS)['url'] == 1 and
+          m.js("return getComputedStyle(gURLBar.inputField).textShadow") == 'none')
+    m.js("gBrowser.selectedBrowser.focus()"); time.sleep(0.3)
     # -moz-default-appearance can't be read back from computed style: check the matched rule kept it.
-    check('glass: the vibrancy layer uses the native titlebar material', m.js(
-        "return InspectorUtils.getMatchingCSSRules(document.body, '::after').some(r => r.cssText.includes('-moz-default-appearance: -moz-window-titlebar'))"))
+    check('glass: the vibrancy layer uses the native sidebar material', m.js(
+        "return InspectorUtils.getMatchingCSSRules(document.body, '::after').some(r => r.cssText.includes('-moz-default-appearance: -moz-sidebar'))"))
+    # A vivid colour in place of the native layer shows wherever the frame is see-through.
+    DBG = "data:text/css,:root%23main-window:not([inDOMFullscreen],[macOSNativeFullscreen]) body::after{appearance:none!important;background:rgb(255,0,255)!important}"
+    m.js(f"windowUtils.loadSheetUsingURIString('{DBG}', windowUtils.USER_SHEET)"); time.sleep(0.5)
+    m.shot(f'{OUT}/glass-debug.png')
+    px = m.js("""const c=document.createElementNS('http://www.w3.org/1999/xhtml', 'canvas'), w=innerWidth, h=innerHeight; c.width=w; c.height=h;
+const x=c.getContext('2d'); x.drawWindow(window, 0, 0, w, h, 'rgba(0,0,0,0)');
+const at=(px,py)=>[...x.getImageData(px,py,1,1).data].slice(0,3), tb=document.querySelector('#tabbrowser-tabbox').getBoundingClientRect();
+return {top:at(Math.round(w*0.2),2), side:at(Math.round(tb.x/2),Math.round(h/2)), bottom:at(Math.round(w*0.6),h-3)}""")
+    m.js(f"windowUtils.removeSheetUsingURIString('{DBG}', windowUtils.USER_SHEET)")
+    magenta = lambda c: c[0] > 150 and c[1] < 60 and abs(c[0] - c[2]) < 20  # the tint and the card's shadow darken it a little
+    check('glass: the layer behind shows through the top bar, the side gaps and the tab strip', all(magenta(c) for c in px.values()), px)
+    m.js("gBrowser.removeTab(gBrowser.selectedTab, {animate:false})")
     m.js("Services.prefs.setBoolPref('widget.macos.titlebar-blend-mode.behind-window', false)"); time.sleep(0.5)
     g = m.js(GLASS)
     check('glass: with the pref off the frame is opaque again', g['glass'] == 'none auto' and g['body'] != 'rgba(0, 0, 0, 0) none', g)
