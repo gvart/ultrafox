@@ -30,6 +30,22 @@ jobs:
         with:
           files: web-ext-artifacts/*
 
+  # Runs scripts\install.ps1 and uninstall.ps1 against a fake Firefox profile in Windows PowerShell 5.1 and PowerShell 7.
+  windows-installer:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: $PSVersionTable.PSVersion.ToString()
+      - run: ./tests/windows/installer.Tests.ps1
+
   # Submits the add-on to addons.mozilla.org (listed) on version tags, or when run by hand.
   # Needs repository secrets AMO_JWT_ISSUER and AMO_JWT_SECRET (https://addons.mozilla.org/developers/addon/api/key/).
   publish-amo:
