@@ -8,6 +8,7 @@ function Uninstall-UltraFox {
   $ErrorActionPreference = 'Stop'
   if (-not $ProfileDir) { throw 'Usage: uninstall.ps1 <profile-dir>' }
   if (-not (Test-Path -PathType Container $ProfileDir)) { throw "Profile dir not found: $ProfileDir" }
+  $ProfileDir = (Resolve-Path $ProfileDir).Path  # [IO.File] below doesn't follow PowerShell's current directory
 
   if (@(Get-Process -Name firefox -ErrorAction SilentlyContinue).Count -gt 0) {
     Write-Host 'Note: Firefox is running. Changes take effect after you restart it.'

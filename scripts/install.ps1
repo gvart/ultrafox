@@ -32,6 +32,7 @@ function Install-UltraFox {
     if (-not $ProfileDir) { $ProfileDir = Select-UltraFoxProfile $FirefoxRoot }
     if (-not $ProfileDir) { return }
     if (-not (Test-Path -PathType Container $ProfileDir)) { throw "Profile dir not found: $ProfileDir" }
+    $ProfileDir = (Resolve-Path $ProfileDir).Path  # [IO.File] below doesn't follow PowerShell's current directory
     Write-Host "Installing UltraFox theme into: $ProfileDir"
 
     # 1. chrome\ - back up anything that is not already ours
