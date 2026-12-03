@@ -418,8 +418,10 @@
 .tabbrowser-tab {
   color: var(--uf-text) !important;
 }
-.tabbrowser-tab:not([pinned]) {
-  max-width: 210px !important;
+/* Through Firefox's own variable, not max-width: a closing tab collapses to max-width 0.1px and is only
+   removed when that transition ends, so forcing max-width left closed tabs behind as gaps. */
+#tabbrowser-tabs {
+  --tab-max-width: 210px !important;
 }
 .tabbrowser-tab .tab-label {
   font-size: 12px !important;

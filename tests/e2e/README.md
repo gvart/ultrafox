@@ -25,6 +25,11 @@ the mapping after an add-on reload, the tab-strip button and its popup, Spotligh
 python3 tests/e2e/tabs.py /tmp/ultrafox-tabs [dark]
 ```
 
+`theme.py` checks the userChrome.css theme on its own (closing a tab with a real click on its close button):
+```sh
+python3 tests/e2e/theme.py /tmp/ultrafox-theme [dark]
+```
+
 Set `FIREFOX=/path/to/firefox` to use a different binary. `UF_PORT` (default 2828) and `UF_PROFILE` (default
 `ultrafox-e2e-profile`, a folder in `$TMPDIR`) let several runs share a machine: `UF_PORT=2830 UF_PROFILE=ultrafox-e2e-tabs python3 tests/e2e/tabs.py …`.
 Marionette screenshots don't render `backdrop-filter`, so glass blur is missing from them, though it works in the real browser.
