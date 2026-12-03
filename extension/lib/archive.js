@@ -80,7 +80,7 @@ export const runArchive = ({ now = Date.now() } = {}) => serial(async () => {
   let added = [];
   if (s.autoArchive) {
     const [startedAt, { lastActive }, map] = await Promise.all([sessionStart(now), ws.getState(), ws.tabWorkspaces()]);
-    victims = pickIdle(await browser.tabs.query({}), { now, idleMs: s.archiveAfterHours * 3600e3, startedAt, lastActive, wsOf: (t) => map.get(t.id) });
+    victims = pickIdle(ws.liveTabs(await browser.tabs.query({})), { now, idleMs: s.archiveAfterHours * 3600e3, startedAt, lastActive, wsOf: (t) => map.get(t.id) });
     if (victims.length) {
       const groups = browser.tabGroups ? await browser.tabGroups.query({}) : [];
       added = victims.map((t) => makeRecord(t, { now, workspace: map.get(t.id) ?? null, groupTitle: groups.find((g) => g.id === t.groupId)?.title || '' }));

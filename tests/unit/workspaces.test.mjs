@@ -60,3 +60,79 @@ test('workspaces: reorder, names and labels', () => {
 test('workspaces: w: prefix searches workspaces', () => {
   assert.deepEqual(parseQuery('w: wor'), { kinds: ['workspace'], q: 'wor' });
 });
+
+// ── Switching with a tab Firefox has removed but still lists (stuck in its closing animation) ──
+// Firefox lists such a tab in tabs.query / windows.getAll, but every call naming it throws "Invalid tab ID",
+// and tabs.hide / tabs.show reject the whole batch.
+function fakeBrowser(tabs, values) {
+  const store = { workspaces: { list: [{ id: 'a', name: 'A', icon: '' }, { id: 'b', name: 'B', icon: '' }], active: 'a' } };
+  const zombies = new Set();
+  const live = (id) => {
+    const t = tabs.find((x) => x.id === id);
+    if (!t || zombies.has(id)) throw new Error(`Invalid tab ID: ${id}`);
+    return t;
+  };
+  const select = (t) => { for (const x of tabs) x.active = x === t; t.lastAccessed = Date.now(); };
+  let nextId = 100;
+  const browser = {
+    storage: { local: { get: async (k) => ({ [k]: store[k] }), set: async (o) => { Object.assign(store, o); } } },
+    sessions: {
+      getTabValue: async (id) => { live(id); return values.get(id); },
+      setTabValue: async (id, _k, v) => { live(id); values.set(id, v); },
+    },
+    tabs: {
+      query: async () => tabs.map((t) => ({ ...t })),
+      get: async (id) => ({ ...live(id) }),
+      show: async (ids) => { const ts = ids.map(live); for (const t of ts) t.hidden = false; },
+      hide: async (ids) => { const ts = ids.map(live); for (const t of ts) if (!t.active && !t.pinned) t.hidden = true; return ids; },
+      update: async (id, { active }) => { const t = live(id); if (active) select(t); return { ...t }; },
+      create: async ({ windowId, active }) => {
+        const t = { id: nextId++, windowId, hidden: false, lastAccessed: 0 };
+        tabs.push(t);
+        if (active) select(t);
+        return { ...t };
+      },
+    },
+    windows: { getAll: async () => [{ id: 1, tabs: tabs.map((t) => ({ ...t })) }] },
+    action: { setTitle: async () => {}, setIcon: async () => {} },
+  };
+  return { browser, zombies };
+}
+const shown = (tabs) => tabs.filter((t) => !t.hidden).map((t) => t.id);
+let fresh = 0;
+const freshModule = () => import(`../../extension/lib/workspaces.js?fresh=${fresh++}`);
+
+test('workspaces: a closed tab Firefox still lists does not break switching (warm cache)', async () => {
+  const tabs = [1, 2, 3].map((id) => ({ id, windowId: 1, hidden: false, lastAccessed: id }));
+  const values = new Map([[1, 'a'], [2, 'a'], [3, 'a']]);
+  const fb = fakeBrowser(tabs, values);
+  globalThis.browser = fb.browser;
+  const ws = await freshModule();
+  await ws.tabWorkspaces();
+  fb.zombies.add(3); // the user closes the last-used tab: Firefox fires onRemoved but keeps listing it
+  ws.onTabRemoved(3);
+  await ws.switchTo('b');
+  const created = tabs.find((t) => t.id >= 100);
+  assert.ok(created?.active, 'the empty workspace gets a new, active tab');
+  assert.deepEqual(shown(tabs), [3, created.id], "A's live tabs are hidden");
+  assert.equal(values.get(created.id), 'b');
+  assert.deepEqual((await ws.listWorkspaces()).list.map((w) => w.tabs), [2, 1], 'the closed tab is not counted');
+  await ws.switchTo('a');
+  assert.deepEqual(shown(tabs), [1, 2, 3]);
+});
+
+test('workspaces: a closed tab Firefox still lists does not break switching (event page restarted)', async () => {
+  const tabs = [1, 2, 3].map((id) => ({ id, windowId: 1, hidden: false, lastAccessed: id }));
+  const values = new Map([[1, 'a'], [2, 'a']]);
+  const fb = fakeBrowser(tabs, values);
+  fb.zombies.add(3);
+  globalThis.browser = fb.browser;
+  const ws = await freshModule(); // no cache and no onRemoved seen: the rebuild has to notice
+  await ws.switchTo('b');
+  const created = tabs.find((t) => t.id >= 100);
+  assert.ok(created?.active, 'the empty workspace gets a new, active tab');
+  assert.deepEqual(shown(tabs), [3, created.id], "A's live tabs are hidden");
+  await ws.switchTo('a');
+  assert.deepEqual(shown(tabs), [1, 2, 3]);
+  assert.ok(tabs[0].active || tabs[1].active, 'a live tab of A is active');
+});
