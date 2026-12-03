@@ -51,6 +51,12 @@ UltraFox has two parts. Firefox add-ons can't restyle the browser window itself,
 - **Theme.** A compact top bar, a centred URL pill, a floating glass tab strip at the bottom with native Firefox tab groups, and light and dark modes.
   Opt-in compact mode hides the top bar until you hover over it. Right-click menus are glass cards trimmed to what you use,
   and Firefox's split view shows two page cards side by side.
+- **Tab groups** (Firefox's own, styled by the theme). Drag a tab onto another and hold it there for a moment: the target
+  lights up, and dropping makes a group and opens its editor to name it and pick a colour. Click the group's pill to fold
+  it (the tabs slide into it) and again to unfold; a folded group keeps its active tab showing with a "+N". Drag a tab past
+  the group's end to take it out next to the group, or anywhere else in the strip; drop a tab on a folded pill to add it.
+  Right-click the pill to rename, recolour, ungroup or close the group. Each workspace shows only its own groups.
+  The animation follows the system's *Reduce motion* setting.
 
 ## Install
 
