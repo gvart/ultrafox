@@ -1,0 +1,25 @@
+tests/e2e/tabs.py
+  s_e513e924d7e74b::t_3b3ea193029eed 118-119
+  s_e513e924d7e74b::t_f15572574d0450 167-178
+  s_e513e924d7e74b::t_be6649a18cce2b 223,229,232
+  s_e513e924d7e74b::t_86665c1f543ddd 126-127
+  s_e513e924d7e74b::t_a259352bbfd790 120-125
+  s_e513e924d7e74b::t_6200d92febe507 24
+  s_e513e924d7e74b::t_f37c507d28e591 60,65,377,379
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "5a7469bfaa9b6dce69923181cdbbea641b28711f",
+  "prompts": {},
+  "sessions": {
+    "s_e513e924d7e74b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "823737ca-5ae9-4c64-9cb8-b219834acd80",
+        "model": "unknown"
+      },
+      "human_author": "Vladlen Gladis <vladlen.gladis@deliveryhero.com>"
+    }
+  }
+}
