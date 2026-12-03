@@ -42,15 +42,28 @@ def click_at(x, y, button=0):
             {"type": "pointerDown", "button": button}, {"type": "pointerUp", "button": button})
 def away():
     pointer({"type": "pointerMove", "x": 600, "y": 400, "duration": 50})
+# Tabs grow in, fold and slide, later under load: aim at them only once the strip has stopped moving.
+REST = "return !gBrowser.tabContainer.getAnimations({subtree: true}).some(a => a instanceof CSSTransition && a.playState == 'running')"
+def rest(): until(REST, bool)
 def center(js):
+    rest()
     return m.js(f"const r=({js}).getBoundingClientRect(); return [Math.round(r.x+r.width/2), Math.round(r.y+r.height/2)]")
 # Marionette screenshots don't show macOS vibrancy (the strip comes out on white): pictures use the opaque frame,
 # the checks run with the glass frame users get.
 GLASS = 'widget.macos.titlebar-blend-mode.behind-window'
+# Flipping that pref (like ui.prefersReducedMotion below) is a look-and-feel change. Firefox applies it a moment later,
+# under load a second or more, and closes any open popup then: wait until the theme shows it before going on, or the
+# group editor that opens next gets closed under the test.
+GLASS_SHOWN = "return [getComputedStyle(document.body, '::before').content != 'none', !document.body.getAnimations().length]"
+def frames():
+    m.js("const done = arguments[arguments.length - 1]; requestAnimationFrame(() => requestAnimationFrame(done))", async_=True)
+def set_glass(on):
+    m.js(f"Services.prefs.setBoolPref('{GLASS}', {'true' if on else 'false'})")
+    until(GLASS_SHOWN, lambda v: v == [on, True]); frames(); time.sleep(0.2)  # the glass layer is there and faded in/out
 def pic(name):
-    m.js(f"Services.prefs.setBoolPref('{GLASS}', false)"); time.sleep(0.2)
+    set_glass(False)
     m.shot(f'{OUT}/{name}.png')
-    m.js(f"Services.prefs.setBoolPref('{GLASS}', true)"); time.sleep(0.6)  # the window's material changes; let it settle
+    set_glass(True)
 def shot(name):
     m.ctx('chrome'); away(); time.sleep(0.3); pic(name)
 
@@ -63,7 +76,13 @@ window.ufLog = [];
 const log = (...e) => { ufLog.push([Math.round(performance.now()), ...e]); ufLog.splice(0, ufLog.length - 40); };
 for (const e of ['activate', 'deactivate']) window.addEventListener(e, () => log(e), true);
 for (const e of ['TabSelect', 'TabGrouped']) gBrowser.tabContainer.addEventListener(e, ev => log(e, ev.target.label));
-for (const e of ['popupshowing', 'popupshown', 'popuphiding']) gBrowser.tabGroupMenu.panel.addEventListener(e, () => log(e));
+for (const e of ['popupshowing', 'popupshown', 'popuphidden']) document.addEventListener(e, ev => log(e, ev.target.id || ev.target.localName,
+  e == 'popupshowing' && ev.target.triggerNode ? ev.target.triggerNode.label || ev.target.triggerNode.className : undefined), true);
+document.addEventListener('popuphiding', ev => { const a = ev.target.anchorNode;
+  log('popuphiding', ev.target.id || ev.target.localName, {focus: document.hasFocus(), drag: !!EU._getDOMWindowUtils(window).dragSession,
+    anchor: a && [Math.round(a.getBoundingClientRect().x), a.checkVisibility()]}); }, true);
+const lf = (s, t) => log(t); for (const t of ['look-and-feel-changed']) Services.obs.addObserver(lf, t);
+for (const e of ['mousedown', 'mouseup', 'contextmenu']) window.addEventListener(e, ev => log(e, ev.button, ev.screenX, ev.screenY, ev.originalTarget.localName), true);
 window.ufDrag = {
   // Start dragging `src` so that it covers `frac` of `dest` (Firefox offers a group at 20-80% overlap, moves over past 80%).
   start(src, dest, frac) {
@@ -87,6 +106,7 @@ window.ufDrag = {
 };""")
 GROUP_CUE = "return gBrowser.tabContainer.hasAttribute('movingtab-group')"
 def drag(src, dest, frac, before_drop=None, group=False):
+    rest()
     m.js(f"ufDrag.start({src}, {dest}, {frac})")
     time.sleep(0.45)  # longer than browser.tabs.dragDrop.createGroup.delayMS (240)
     if group: until(GROUP_CUE, bool, 5)  # that delay is a timer: under load it fires late
@@ -170,18 +190,19 @@ m.js("for (const a of document.getAnimations()) if (a.playState == 'paused') a.f
 check('mid-way through unfolding the tabs are part grown and part faded in', all(0 < w < 180 and 0 < o < 1 for w, o in mid), mid)
 m.js(f"{G('Research')}.collapsed = true"); time.sleep(0.5)
 click_at(*center(LABEL)); away()
-unfold = until(f"""const g = {G('Research')};
-return [g.collapsed, g.tabs.every(t => t.getBoundingClientRect().width > 100), g.tabs.map(t => getComputedStyle(t.querySelector('.tab-stack')).opacity)]""",
-               lambda v: v == [False, True, ['1', '1']])
+UNFOLDED = f"""const g = {G('Research')};
+return [g.collapsed, g.tabs.every(t => t.getBoundingClientRect().width > 100), g.tabs.map(t => getComputedStyle(t.querySelector('.tab-stack')).opacity)]"""
+unfold = until(UNFOLDED, lambda v: v == [False, True, ['1', '1']])
 check('another click unfolds it, its tabs fully back', unfold == [False, True, ['1', '1']], unfold)
 # Resting on a folded label shows Firefox's preview of its tabs; a click still unfolds.
 m.js(f"{G('Research')}.collapsed = true"); time.sleep(0.5)
 x, y = center(LABEL)
-pointer({"type": "pointerMove", "x": x - 30, "y": y, "duration": 50}, {"type": "pointerMove", "x": x, "y": y, "duration": 200}, {"type": "pause", "duration": 1500})
-pv = until("return document.getElementById('tabgroup-preview-panel')?.state", lambda v: v == 'open', 5)
+pointer({"type": "pointerMove", "x": x - 30, "y": y, "duration": 50}, {"type": "pointerMove", "x": x, "y": y, "duration": 200})
+pv = until("return document.getElementById('tabgroup-preview-panel')?.state", lambda v: v == 'open', 8)  # the pointer rests meanwhile
 pointer({"type": "pointerDown", "button": 0}, {"type": "pointerUp", "button": 0}); away()
 check('resting on a folded label previews its tabs, and a click still unfolds it',
       pv == 'open' and until(f"return {G('Research')}.collapsed", lambda v: not v) is False, pv)
+until(UNFOLDED, lambda v: v == [False, True, ['1', '1']])  # the label moves while the group unfolds: aim once it's done
 
 # ── right-click the label: the same editor, to rename and recolour ──
 click_at(*center(LABEL), button=2)
@@ -271,7 +292,8 @@ m.js("Services.prefs.setIntPref('ui.prefersReducedMotion', 1)")
 rm = until("return matchMedia('(prefers-reduced-motion: reduce)').matches", bool)
 tr = until(TR, lambda v: '0.2s' not in v[1])  # the style sheets' media queries are re-evaluated a moment after matchMedia
 check('with reduced motion the group folds without the animation', rm and '0.2s' not in tr[1] and tr[3] in ('0s', ''), [rm, tr])
-m.js("Services.prefs.clearUserPref('ui.prefersReducedMotion')"); time.sleep(0.3)
+m.js("Services.prefs.clearUserPref('ui.prefersReducedMotion')")
+until(TR, lambda v: '0.2s' in v[1]); frames()  # applied (see GLASS_SHOWN)
 
 # ── workspaces: each workspace shows its own groups only ──
 base = m.js(f"return WebExtensionPolicy.getByID('{ID}').getURL('')")
