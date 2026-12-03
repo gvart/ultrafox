@@ -83,6 +83,38 @@
   color: var(--uf-text) !important;
 }
 
+/* See-through glass frame: the desktop shows, blurred, through the top bar, the side gaps and the tab strip.
+   macOS: native vibrancy, on with widget.macos.titlebar-blend-mode.behind-window (user.js); the layer is the one
+   Firefox itself uses for its native look. Windows 11: the Mica backdrop, on with widget.windows.mica (user.js).
+   Linux, or with the pref off: the opaque frame stays. The tint above the glass is Firefox's frame colour, which
+   is the add-on's wallpaper tint when it colours Firefox. Not in fullscreen. */
+@media ((-moz-platform: macos) and -moz-pref("widget.macos.titlebar-blend-mode.behind-window")) or (-moz-windows-mica) {
+  #main-window:not([inDOMFullscreen], [macOSNativeFullscreen]) {
+    &, body {
+      background: transparent !important;
+    }
+    body::before {
+      content: "" !important;
+      position: absolute !important;
+      inset: 0 !important;
+      z-index: -1 !important;
+      pointer-events: none !important;
+      background: color-mix(in srgb, var(--toolbox-background-color) 45%, transparent) !important;
+    }
+  }
+}
+@media (-moz-platform: macos) and -moz-pref("widget.macos.titlebar-blend-mode.behind-window") {
+  #main-window:not([inDOMFullscreen], [macOSNativeFullscreen]) body::after {
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 !important;
+    z-index: -2 !important;
+    pointer-events: none !important;
+    -moz-default-appearance: -moz-window-titlebar !important;
+    appearance: auto !important;
+  }
+}
+
 /* Quiet toolbar: buttons appear only when useful or on hover */
 #back-button[disabled="true"],
 #forward-button[disabled="true"],
@@ -152,6 +184,30 @@
 }
 .browserStack > browser {
   border-radius: var(--uf-radius) !important;
+}
+
+/* Fullscreen: the page fills the screen. Window fullscreen keeps the bars (Firefox still reveals the top
+   one on hover); a fullscreen video or page (DOM fullscreen) gets the whole screen, on black. */
+:root:is([sizemode="fullscreen"], [inDOMFullscreen]) {
+  #tabbrowser-tabbox {
+    margin: 0 !important;
+  }
+  #tabbrowser-tabpanels > .deck-selected,
+  .browserSidebarContainer,
+  .browserStack > browser {
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+}
+#main-window[inDOMFullscreen] {
+  &, body {
+    background: #000 !important;
+  }
+  #tabbrowser-tabpanels[splitview] .split-view-panel.deck-selected,
+  #tabbrowser-tabpanels[splitview] .split-view-panel > .browserContainer {
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
 }
 
 /* ───────────────────────── Split view ─────────────────────────
@@ -418,8 +474,10 @@
 .tabbrowser-tab {
   color: var(--uf-text) !important;
 }
-.tabbrowser-tab:not([pinned]) {
-  max-width: 210px !important;
+/* Through Firefox's own variable, not max-width: a closing tab collapses to max-width 0.1px and is only
+   removed when that transition ends, so forcing max-width left closed tabs behind as gaps. */
+#tabbrowser-tabs {
+  --tab-max-width: 210px !important;
 }
 .tabbrowser-tab .tab-label {
   font-size: 12px !important;

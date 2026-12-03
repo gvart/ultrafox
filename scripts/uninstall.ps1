@@ -40,7 +40,7 @@ function Uninstall-UltraFox {
     else { Remove-Item -Force $UserJs }
     Write-Host 'Removed UltraFox prefs block from user.js'
   }
-  Write-Host 'Prefs it set stay in prefs.js (e.g. widget.macos.native-context-menus, browser.tabs.closeWindowWithLastTab): reset them in about:config if you like.'
+  Write-Host 'Prefs it set stay in prefs.js (e.g. widget.macos.native-context-menus, browser.tabs.closeWindowWithLastTab, widget.macos.titlebar-blend-mode.behind-window, widget.windows.mica): reset them in about:config if you like.'
   Write-Host 'Done.'
 }
 
