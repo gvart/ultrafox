@@ -147,6 +147,8 @@ tabs is one chip in the bottom strip.
   is **never** placed with `innerHTML`. All rendering builds DOM nodes and sets `textContent`.
   Links are only rendered when their scheme is `http:`, `https:`, `mailto:` or `file:`
   (`javascript:` and `data:` bookmarklets are shown but can't be clicked).
+- **Network:** besides calendar feeds, the home page asks each bookmarked site for its own icon (`/favicon.ico`, or the
+  icon its open tab used), without a referrer; Firefox's extension-page CSP upgrades `http:` requests to `https:` (loopback excepted).
 
 ## 4. Home (new tab)
 
@@ -187,9 +189,26 @@ A glass dashboard over a wallpaper (gradient presets or the user's own image):
   with a warning: *uninstalling the extension deletes notes*.
 
 ### 4.3 Bookmarks
-- A collapsible tree of the whole bookmark structure, with favicons, live updates (`bookmarks.on*`) and a filter box.
+- A collapsible tree of the whole bookmark structure, with site icons, live updates (`bookmarks.on*`, folder collapse state kept) and a filter box.
 - Click opens the bookmark in the current tab, ⌘-click in a new tab. Rows show the short domain (`mozilla.org`);
-  `javascript:` bookmarklets are listed but not runnable from here (labelled "bookmarklet").
+  `javascript:` bookmarklets are listed but not runnable from here (labelled "bookmarklet"); other addresses this page
+  can't open (`about:`) show their scheme instead.
+- **Editing (`home/bm-menu.js`).** Right-click, Shift+F10 or the ContextMenu key on a row opens an in-page glass menu
+  (↑/↓, Home/End, ↵, Esc; it closes on an outside click, scroll or leaving the window, and focus returns to the row):
+  - bookmark: *Open in new tab* (only when openable), *Edit…* (name, address, folder), *Copy link*, *Delete*;
+  - folder: *New bookmark…*, *New folder…*, *Rename…*, *Delete*;
+  - empty space in the panel, and the **+** next to its title: *New bookmark…*, *New folder…* (in the Bookmarks Toolbar).
+  Forms are a small modal `<dialog>`. Addresses are checked by `bookmarkUrl()` (`lib/url.js`): `http:`, `https:`, `file:`,
+  `about:`, `mailto:`, `ftp:`; a bare `example.com` gets `https://`; `javascript:`/`data:` are refused. A bookmarklet can be
+  renamed, moved and deleted, but its script can't be edited here. Deleting a bookmark (or an empty folder) shows a toast with
+  *Undo*, which recreates it at the same parent and index; deleting a folder with contents asks first, saying how many
+  bookmarks and folders it holds.
+- **Site icons ("ask each site", `lib/favicons.js`).** Each http(s) bookmark shows its coloured letter at once; over it,
+  an `<img loading="lazy" referrerpolicy="no-referrer">` loads, in order: the icon an open tab last showed for that host
+  (the background remembers `favIconUrl` from `tabs.onUpdated`, not in private windows, in `storage.local` key `favicons`
+  → `{ [host]: { icon, t } }`, 500 hosts, least recently seen dropped, `data:` icons over 32 KB skipped), then
+  `<origin>/favicon.ico`. If neither loads (or it is a 1×1 image), the letter stays; failed icons aren't asked again in the
+  same page. No third-party favicon service is used, and nothing is requested for non-http(s) bookmarks.
 
 ### 4.4 Graph view
 - Canvas with a force-directed layout (in-house). **Nodes:** notes, plus bookmarks referenced by notes;

@@ -13,6 +13,23 @@ export function safeHref(url) {
   }
 }
 
+// Addresses a bookmark may be given from the home page: anything safeHref opens, plus about: pages. Never scripts.
+const BOOKMARK_SCHEMES = new Set([...SAFE_SCHEMES, 'about:']);
+
+/** Check an address typed into the bookmark form. "example.com/x" becomes https://example.com/x. → { url } | { error } */
+export function bookmarkUrl(input) {
+  const raw = String(input ?? '').trim();
+  if (!raw) return { error: 'Enter an address.' };
+  const hasScheme = /^[a-z][a-z\d+.-]*:\/\//i.test(raw) || /^(about|mailto|javascript|data|vbscript|blob):/i.test(raw);
+  let u;
+  try { u = new URL(hasScheme ? raw : `https://${raw}`); } catch { return { error: 'That doesn’t look like an address.' }; }
+  if (!BOOKMARK_SCHEMES.has(u.protocol)) {
+    return { error: /^(javascript|data|vbscript|blob):$/.test(u.protocol) ? 'Scripts can’t be saved as bookmarks here.' : `${u.protocol} addresses aren’t supported.` };
+  }
+  if ((u.protocol === 'http:' || u.protocol === 'https:') && (!u.hostname || /\s/.test(raw))) return { error: 'That doesn’t look like an address.' };
+  return { url: u.href };
+}
+
 /** Hostname for display ("" for non-web URLs). */
 export function hostOf(url) {
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }

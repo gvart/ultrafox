@@ -145,6 +145,68 @@ body[data-hide-bookmarks][data-hide-calendar] .grid { grid-template-columns: min
 .bm-section:first-child { padding-top: 2px; }
 .bm-row.unsafe { cursor: default; }
 .bm-row mark { background: color-mix(in srgb, var(--uf-accent) 25%, transparent); color: inherit; border-radius: 2px; }
+/* Site icon over the letter: the letter shows while it loads and stays if it fails. */
+.bm-row .fav { position: relative; overflow: hidden; }
+.bm-row .fav img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; }
+.bm-row .fav.has-icon { background: none; color: transparent; }
+.bm-row .fav.has-icon img { opacity: 1; }
+/* Many icons are drawn black for light tabs: give them a light tile in dark mode. */
+@media (prefers-color-scheme: dark) { .bm-row .fav.has-icon { background: rgba(255, 255, 255, 0.88); padding: 1.5px; } .bm-row .fav.has-icon img { inset: 1.5px; width: calc(100% - 3px); height: calc(100% - 3px); } }
+
+/* ───────── Context menu and dialog (bm-menu.js) ───────── */
+.ctx-menu, .uf-dialog {
+  --uf-menu-bg: color-mix(in srgb, var(--uf-glass-strong) 20%, Canvas);
+  background: var(--uf-menu-bg);
+  border: 1px solid var(--uf-glass-border);
+  box-shadow: var(--uf-shadow-lg);
+  backdrop-filter: blur(var(--uf-blur)) saturate(1.7);
+  color: var(--uf-text);
+}
+.ctx-menu {
+  position: fixed; z-index: 90;
+  min-width: 184px; padding: 5px;
+  border-radius: 12px;
+  display: flex; flex-direction: column;
+}
+.ctx-item {
+  border: 0; background: none; text-align: left;
+  padding: 5px 10px; border-radius: 7px;
+  font-size: 13px; line-height: 1.4;
+}
+.ctx-item:hover, .ctx-item:focus { background: var(--uf-accent-soft); outline: none; }
+.ctx-item:focus-visible { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--uf-accent) 70%, transparent); }
+.ctx-item.danger { color: var(--uf-danger); }
+.ctx-item.danger:hover, .ctx-item.danger:focus { background: color-mix(in srgb, var(--uf-danger) 14%, transparent); }
+.ctx-sep { height: 1px; margin: 4px 8px; background: var(--uf-hairline); }
+
+.uf-dialog {
+  --uf-menu-bg: color-mix(in srgb, var(--uf-glass-strong) 6%, Canvas); /* a modal: nearly solid so fields read cleanly */
+  width: min(380px, 92vw);
+  padding: 18px 18px 16px;
+  border-radius: var(--uf-radius);
+}
+.uf-dialog::backdrop { background: var(--uf-scrim); }
+.uf-dialog h2 { font-size: 15px; overflow-wrap: anywhere; }
+.uf-dialog .msg { margin: 6px 0 0; font-size: 13px; color: var(--uf-text-dim); }
+.uf-dialog .field { display: grid; gap: 4px; margin-top: 12px; }
+.uf-dialog .field > span { font-size: 12px; font-weight: 600; color: var(--uf-text-dim); }
+.uf-dialog .field small { font-size: 11.5px; color: var(--uf-text-dim); }
+.uf-dialog input, .uf-dialog select {
+  width: 100%; min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--uf-hairline); border-radius: 8px;
+  background: var(--uf-chip);
+  font-size: 13px; outline: none;
+}
+.uf-dialog input:focus, .uf-dialog select:focus { border-color: color-mix(in srgb, var(--uf-accent) 60%, transparent); background: var(--uf-glass-strong); }
+.uf-dialog input[readonly] { color: var(--uf-text-dim); }
+.uf-dialog .error { margin: 10px 0 0; font-size: 12.5px; color: var(--uf-danger); }
+.uf-dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.uf-dialog .btn { border: 1px solid var(--uf-hairline); background: var(--uf-chip); border-radius: 8px; padding: 5px 14px; font-size: 13px; font-weight: 550; }
+.uf-dialog .btn:hover { background: color-mix(in srgb, var(--uf-text) 10%, transparent); }
+.uf-dialog .btn.primary { background: var(--uf-accent-strong); border-color: transparent; color: #fff; }
+.uf-dialog .btn.danger { background: color-mix(in srgb, var(--uf-danger) 16%, transparent); border-color: transparent; color: var(--uf-danger); font-weight: 650; }
+.uf-dialog .btn.danger:hover { background: color-mix(in srgb, var(--uf-danger) 24%, transparent); }
 
 /* ───────── Notes ───────── */
 .notes { flex-direction: row; }
