@@ -56,10 +56,13 @@ the URL-bar clutter (tracking-protection label, page-action buttons until hover)
 - **Fullscreen:** in window fullscreen the page loses its gap, corners and shadow but the bars stay (Firefox's own
   hide-and-reveal of the top bar still works). A fullscreen video or page (`[inDOMFullscreen]`) fills the screen on
   black, with no tab strip or toolbar.
-- **See-through glass frame:** under `@media` gates, `:root` and `body` lose their backgrounds and a `body::after` layer
-  (`appearance: -moz-window-titlebar`, the layer Firefox uses for its own native look, which Firefox 161 turns off by
-  default and under any `lwtheme`) carries the native material. A `body::before` tint above it is
-  `--toolbox-background-color` at 45%: the add-on's wallpaper frame colour, or Firefox's default frame colour without it.
+- **See-through glass frame (the aquarium):** under `@media` gates, `:root` and `body` lose their backgrounds and a
+  `body::after` layer carries the native material: `-moz-default-appearance: -moz-sidebar` (NSVisualEffectMaterialSidebar,
+  blending behind the window by default via `widget.macos.sidebar-blend-mode.behind-window`; clearer than the
+  `-moz-window-titlebar` material). A `body::before` tint above it is `--toolbox-background-color` at `--uf-glass-tint`
+  (12%), with a faint top hairline. Only light frosted fills sit on the glass: the tab shelf (white 10% / 5% dark), the
+  selected tab and the URL bar at rest (white 35% / 18% dark), no `backdrop-filter`; the URL bar is Firefox's solid field
+  while focused or showing results, and clear when empty. Text gets a soft glow. The page card stays opaque.
   macOS: gated on `widget.macos.titlebar-blend-mode.behind-window` (vibrancy blends with the desktop, not the window).
   Windows 11: gated on `(-moz-windows-mica)`, i.e. `widget.windows.mica` (not verified on Windows). Linux and fullscreen
   keep the opaque frame. The add-on's `theme.update()` colours stay opaque, so without the theme nothing changes.

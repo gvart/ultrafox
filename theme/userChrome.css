@@ -92,12 +92,13 @@
 }
 
 /* See-through glass frame: the desktop shows, blurred, through the top bar, the side gaps and the tab strip.
-   macOS: native vibrancy, on with widget.macos.titlebar-blend-mode.behind-window (user.js); the layer is the one
-   Firefox itself uses for its native look. Windows 11: the Mica backdrop, on with widget.windows.mica (user.js).
+   macOS: native vibrancy (the sidebar material, behind the window), gated on widget.macos.titlebar-blend-mode.behind-window
+   (user.js). Windows 11: the Mica backdrop, on with widget.windows.mica (user.js).
    Linux, or with the pref off: the opaque frame stays. The tint above the glass is Firefox's frame colour, which
    is the add-on's wallpaper tint when it colours Firefox. Not in fullscreen. */
 @media ((-moz-platform: macos) and -moz-pref("widget.macos.titlebar-blend-mode.behind-window")) or (-moz-windows-mica) {
   #main-window:not([inDOMFullscreen], [macOSNativeFullscreen]) {
+    --uf-glass-tint: 12%;  /* how much of the frame colour lies over the glass: 0% = clear, 45% = milky */
     &, body {
       background: transparent !important;
     }
@@ -107,7 +108,8 @@
       inset: 0 !important;
       z-index: -1 !important;
       pointer-events: none !important;
-      background: color-mix(in srgb, var(--toolbox-background-color) 45%, transparent) !important;
+      background: color-mix(in srgb, var(--toolbox-background-color) var(--uf-glass-tint), transparent) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;  /* the glass's top edge */
     }
   }
 }
@@ -118,8 +120,55 @@
     inset: 0 !important;
     z-index: -2 !important;
     pointer-events: none !important;
-    -moz-default-appearance: -moz-window-titlebar !important;
+    /* The sidebar material (NSVisualEffectMaterialSidebar, behind-window by default) is the clearest of the two
+       Firefox offers; -moz-window-titlebar is the denser, greyer titlebar material. */
+    -moz-default-appearance: -moz-sidebar !important;
     appearance: auto !important;
+  }
+}
+
+/* glass: aquarium — the frame is clear glass with the desktop floating behind it: the bottom shelf, the selected
+   tab and the URL bar are only light frosted fills (no backdrop-filter: it can't see the native layer anyway). */
+@media ((-moz-platform: macos) and -moz-pref("widget.macos.titlebar-blend-mode.behind-window")) or (-moz-windows-mica) {
+  #main-window:not([inDOMFullscreen], [macOSNativeFullscreen]) {
+    --uf-glass-fill: rgba(255, 255, 255, 0.35);
+    --uf-glass-shelf: rgba(255, 255, 255, 0.10);
+    --uf-glass-edge: rgba(255, 255, 255, 0.45);
+    --uf-glass-glow: 0 0 6px rgba(255, 255, 255, 0.55);  /* keeps text legible over busy backgrounds */
+    @media (prefers-color-scheme: dark) {
+      --uf-glass-fill: rgba(255, 255, 255, 0.18);
+      --uf-glass-shelf: rgba(255, 255, 255, 0.05);
+      --uf-glass-edge: rgba(255, 255, 255, 0.12);
+      --uf-glass-glow: 0 0 6px rgba(0, 0, 0, 0.6);
+    }
+
+    #TabsToolbar-customization-target {
+      background: var(--uf-glass-shelf) !important;
+      border-color: var(--uf-glass-edge) !important;
+      box-shadow: inset 0 1px 0 var(--uf-glass-edge), 0 1px 3px rgba(0, 0, 0, 0.08) !important;
+      backdrop-filter: none !important;
+    }
+    .tabbrowser-tab:is([selected], [multiselected]) .tab-background {
+      background: var(--uf-glass-fill) !important;
+      box-shadow: inset 0 1px 0 var(--uf-glass-edge), 0 1px 4px rgba(0, 0, 0, 0.10) !important;
+    }
+    :is(.tab-label, #urlbar:not([focused], [open]) .urlbar-input, #TabsToolbar .toolbarbutton-text) {
+      text-shadow: var(--uf-glass-glow) !important;
+    }
+
+    /* URL bar: a frosted pill at rest, Firefox's solid field while typing (the results need it), gone when empty */
+    #urlbar:not([focused], [open]) > .urlbar-background {
+      background: var(--uf-glass-fill) !important;
+      border: 1px solid var(--uf-glass-edge) !important;
+      border-radius: 10px !important;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08) !important;
+      backdrop-filter: none !important;
+    }
+    #urlbar:not([focused], [open]):has(.urlbar-input:placeholder-shown) > .urlbar-background {
+      background: transparent !important;
+      border-color: transparent !important;
+      box-shadow: none !important;
+    }
   }
 }
 
