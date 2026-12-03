@@ -97,8 +97,8 @@ export async function getFeedCache(feedId) {
   return (await store().get('feed:' + feedId))['feed:' + feedId] || null;
 }
 
-/** Flatten the bookmark tree: [{ id, title, url, parentId, path }] (folders excluded). */
-export async function flatBookmarks() {
+/** Flatten the bookmark tree: [{ id, title, url, parentId, path }] (folders excluded). Pass a tree already fetched to reuse it. */
+export async function flatBookmarks(tree) {
   const out = [];
   const walk = (node, path) => {
     if (node.url) out.push({ id: node.id, title: node.title || node.url, url: node.url, parentId: node.parentId, path: path.join(' / ') });
@@ -106,6 +106,6 @@ export async function flatBookmarks() {
     const isRoot = !node.parentId || node.parentId === 'root________';
     for (const c of node.children || []) walk(c, node.title && !isRoot ? [...path, node.title] : path);
   };
-  for (const root of await browser.bookmarks.getTree()) walk(root, []);
+  for (const root of tree || await browser.bookmarks.getTree()) walk(root, []);
   return out;
 }

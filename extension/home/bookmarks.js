@@ -116,7 +116,7 @@ export function initBookmarks({ onChange, openUrl }) {
 
   async function load() {
     roots = await browser.bookmarks.getTree();
-    flat = await flatBookmarks();
+    flat = await flatBookmarks(roots);
     render();
     onChange?.(flat);
   }
