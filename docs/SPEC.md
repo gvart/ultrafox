@@ -80,7 +80,8 @@ workspace, keeps the window). Like every pref here, they stay in `prefs.js` afte
   separators. Each separator whose group (the items back to the previous separator) can be emptied by our hiding is
   hidden explicitly, under the same prefs, and the last one is hidden when nothing visible follows (add-on items count).
   Checked in a real Firefox 161 for a plain page, link, selection, image, linked image, text and password fields,
-  video and the tab menu, with an add-on item, for no prefs, each pref alone and all of them: no leading, trailing
+  video and the tab menu (plus multi-selected, grouped and split-view tabs), with an add-on item, for all 64
+  combinations of the prefs: no leading, trailing
   or doubled separator.
 - The add-on can't set prefs; *Settings → Right-click menus* lists each group with its pref and a Copy button.
 
