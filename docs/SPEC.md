@@ -28,6 +28,13 @@ Each part works without the other. Together they give the full experience.
   the CSS lets it through. Whether the desktop actually shows is still to be checked by eye.
 - **macOS traffic lights** are drawn by the OS at the top-left. Once tabs leave the
   top, the nav-bar must reserve ~72 px of left padding. This is checked by hand (screenshot tooling cannot capture the native buttons).
+- **Containers (checked 2026-12-03).** `privacy.userContext.enabled` is already `true` in a fresh 161 profile, before any
+  add-on asks. ⌘T, the strip's + and a link from another app all create a tab as `about:blank` / `status: complete` /
+  `firefox-default`; only the first `tabs.onUpdated` URL tells them apart (the UltraFox Home URL vs. the link). `tabs.create`
+  with a `cookieStoreId` and no URL keeps the address bar focused. `contextualIdentities.remove` leaves that container's open tabs
+  open (still listed with the removed id). With the theme, Firefox's own `.tab-context-line` stays visible on container tabs:
+  a 2 px line in the container colour along the top of the tab, light and dark, so the theme adds no cue of its own.
+  `cookies.getAll` sees only hosts the add-on has access to.
 - **AMO can't ship the theme.** userChrome.css requires the
   `toolkit.legacyUserProfileCustomizations.stylesheets` pref and a file inside the profile.
 
@@ -272,7 +279,7 @@ import and backup (a JSON snapshot), a note about the shortcut, and the one-line
   defaults to the main profile, and offers to restart Firefox (macOS).
 
 ## 6.2 Workspaces (Zen-style)
-- **Model:** separate sets of tabs. `storage.local` key `workspaces` → `{ list: [{ id, name, icon }], active }`; the default is
+- **Model:** separate sets of tabs. `storage.local` key `workspaces` → `{ list: [{ id, name, icon, cookieStoreId?, ownContainer? }], active, lastActive }`; the default is
   one workspace, 🏠 Home. Each tab's workspace id is stored on the tab with `sessions.setTabValue('ws')`, so it survives
   restarts (tab ids change) and add-on reloads; the background keeps only a cache and rebuilds it from the tabs when it wakes.
   Tabs without a known workspace join the active one.
@@ -307,6 +314,40 @@ import and backup (a JSON snapshot), a note about the shortcut, and the one-line
   store doesn't list windows closed by quitting as closed windows). Outside macOS, closing the last window quits Firefox, so the restore is skipped when no normal window is left.
   Setting the pref to `false` avoids the round trip.
 - Firefox shows a one-time "An extension is hiding some of your tabs" notice the first time tabs are hidden.
+- **Logins (containers, `lib/containers.js`).** A workspace with a `cookieStoreId` keeps its tabs in that Firefox container
+  (permissions `contextualIdentities`, `cookies`), so each can be signed in to a different account. A new workspace gets its own
+  container (`ownContainer: true`): named after it, colour = the first one its other containers don't use, icon from its emoji
+  (💼 → briefcase, else circle); renaming the workspace renames it. 🏠 Home and workspaces stored before this have none
+  (Firefox's default store) and stay so until *Give this workspace its own logins* (popup *Edit*, the button's menu, Settings → Tabs).
+  In *Edit* each workspace's logins are: its own container, *No container*, or any other container (shared).
+  - **New workspaces** start with *Fresh logins* (own empty container, the default), *Share X's logins* (X's `cookieStoreId`;
+    none if X has none) or *Copy X's logins* (own container, then every cookie of X's store is copied once with `cookies.set`,
+    keeping domain vs. host-only, path, secure, httpOnly, sameSite, expiry, `firstPartyDomain`, `partitionKey`). Copying needs
+    the optional host permissions `https://*/*`, `http://*/*`, asked on that click; the UI says some sites that keep logins
+    in site storage may ask again. *Duplicate* (popup *Edit*) makes an empty “X copy” with the same three choices.
+    Spotlight: *New workspace* (fresh), *New workspace sharing X*, *New workspace with a copy of X's logins* (X = current).
+  - **Stray tabs:** a tab that ends up in a contained workspace in another container is reopened in it: same window, index,
+    tab group, URL and visibility, then the old tab is closed (tabs not being looked at come back discarded). Only http(s), the
+    new tab page / UltraFox Home and `about:blank`; never pinned or private tabs or privileged pages. New tabs start as
+    `about:blank`, so the first URL decides (§1): ⌘T, + and typed addresses reopen as a new tab page at once, a link from
+    another app with its URL (its first request has already gone out in the default container: there is no `webRequest`).
+    Tabs opened from a contained tab inherit its container in Firefox and are left alone. Later navigations never reopen a tab.
+    Tabs UltraFox opens itself (a workspace's first tab, restores) are created in the right container directly.
+    Uncontained workspaces accept tabs in any container.
+  - **Explicit changes reopen tabs, after a count:** giving a workspace its own logins or switching its container reopens its
+    tabs (signed out) after an inline confirmation — “Reopens 7 tabs in Work's own container — you'll be signed out on those
+    sites”, Cancel focused; none when no tab would move. Deleting a workspace into a contained one reopens its tabs there.
+  - **Deleting** keeps the container (cookies are user data) unless UltraFox made it and no other workspace uses it: then the
+    confirmation offers *Also delete its logins (cookies)*, unchecked. Its remaining tabs reopen without it first (Firefox would
+    leave them in a removed container). A container deleted in Firefox's settings (`contextualIdentities.onRemoved`) leaves its
+    workspaces with none; every `tabs.create` falls back to no container when the stored one is gone.
+  - **Visual:** a dot in the container colour next to each workspace (popup, Settings; an empty ring = Firefox's logins);
+    container tabs keep Firefox's coloured line (§1).
+- **Right-click menus** (`menus`, ids `ws-…`, rebuilt when workspaces change; capture's item is untouched). The button
+  (`contexts: ["action"]`, at most 6 top-level items, so lists are submenus): *Switch to ▸* (radio, ⌥n), *New workspace ▸*
+  (fresh / sharing / copy of the current one's logins), *Rename X…*, *Logins ▸* (own / none / share another's), *Delete X…*.
+  Rename, delete and login changes open the popup in *Edit* mode (`storage.session` `wsIntent`), which confirms; nothing is
+  deleted from the menu itself. Tabs: *Move to workspace ▸* (other workspaces, *New workspace*), which follows the container rules.
 
 ## 6.3 Auto-archive
 - An alarm (`archive-tabs`, every 15 min) closes tabs that have been idle for the idle time (`settings.archiveAfterHours`,
@@ -321,10 +362,11 @@ import and backup (a JSON snapshot), a note about the shortcut, and the one-line
   `tabs.SPLIT_VIEW_ID_NONE`), and pages that aren't http(s) — so `about:` pages, UltraFox's own pages and anything that couldn't be
   reopened stay.
 - Each archived tab is recorded first, then closed: `storage.local` key `archive` → `[{ id, url, title, favIconUrl, workspace,
-  groupTitle, archivedAt }]`, newest first. Entries older than 30 days are pruned on every pass. Big `data:` favicons aren't kept.
+  groupTitle, cookieStoreId, archivedAt }]`, newest first. Entries older than 30 days are pruned on every pass. Big `data:` favicons aren't kept.
 - **Spotlight:** an Archived section and the `a:` prefix, weighted below open tabs and bookmarks. Opening an archived tab
   reopens it in its workspace (switching there), in a tab group with the same name if that workspace has one in the window,
-  and removes it from the archive.
+  and removes it from the archive. It comes back in its container: a contained workspace's own, else the tab's old one if it
+  still exists, else none.
 - **Settings → Tabs:** the toggle, the idle time, and *View archive* with Restore and Delete for each entry.
 - `lib/archive.js` takes `now` as a parameter, so the unit tests fake the clock; the e2e test lowers the idle time to seconds.
 
