@@ -55,7 +55,8 @@ UltraFox has two parts. Firefox add-ons can't restyle the browser window itself,
   lights up, and dropping makes a group and opens its editor to name it and pick a colour. Click the group's pill to fold
   it (the tabs slide into it) and again to unfold; a folded group keeps its active tab showing with a "+N". Drag a tab past
   the group's end to take it out next to the group, or anywhere else in the strip; drop a tab on a folded pill to add it.
-  Right-click the pill to rename, recolour, ungroup or close the group. Each workspace shows only its own groups.
+  Right-click the pill to rename, recolour, ungroup or close the group. Each workspace shows only its own groups
+  (Firefox's *Add tab to group* menu still lists the other workspaces' groups; adding a tab to one makes that group show in both).
   The animation follows the system's *Reduce motion* setting.
 
 ## Install

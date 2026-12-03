@@ -76,6 +76,8 @@ the URL-bar clutter (tracking-protection label, page-action buttons until hover)
     `tab-group` (Firefox's min/max-width transition, 100 ms elsewhere) and slides/fades each tab's `.tab-stack` towards the
     label. It never sets `max-width` itself nor transitions it inside a tab: Firefox removes a closing tab on its
     `max-width` `transitionend`. With `prefers-reduced-motion: reduce` there is no transition at all.
+  - Resting on a folded label opens Firefox's preview of its tabs; Firefox anchors it below the label, so in a window
+    with room under it, it opens below the strip (it flips above when the screen ends there).
   - Popups (the editor, menus) aren't part of Marionette window screenshots; `groups.py` checks the editor through its computed styles.
 - When the URL bar is empty and unfocused (new tab, UltraFox Home) it turns transparent with no placeholder,
   so the page's own search is the one you see. Toolbar buttons other than back/forward fade in on nav-bar hover.
@@ -328,6 +330,8 @@ import and backup (a JSON snapshot), a note about the shortcut, and the one-line
   deleting moves its tabs to the previous workspace (the next one for the first) and never closes tabs. The last workspace can't be deleted.
 - **Tab groups** belong to the workspace of their tabs; moving a tab to another workspace takes it out of its group.
   Firefox keeps a group's label when all its tabs are hidden, so the theme hides labels of groups with no visible tab.
+  Known gap: the tab menu's *Add tab to group* lists every group in the window, hidden ones included; adding a tab to
+  another workspace's group makes the group span both (its label shows in each). Fixing it needs a `groupId` listener.
 - **Spotlight:** the Tabs section lists the current workspace's tabs first; tabs from other workspaces are labelled
   (`💼 Work · example.com`), and opening one switches to its workspace. The empty-query launcher shows only current-workspace tabs.
 - **Last visible tab:** with Firefox's default `browser.tabs.closeWindowWithLastTab`, closing a window's last *visible* tab
