@@ -64,6 +64,11 @@ export const wsLabel = (w) => (w ? [w.icon, w.name].filter(Boolean).join(' ') : 
 // ───────────── Browser side ─────────────
 
 let cache = null; // Map tabId → workspace id
+// Tabs Firefox has already removed but still lists in tabs.query / windows.getAll (e.g. one stuck in its closing
+// animation): every call naming them throws "Invalid tab ID", so they're left out of everything.
+const gone = new Set();
+/** Tabs that still exist for the tabs API. */
+export const liveTabs = (tabs) => tabs.filter((t) => !gone.has(t.id));
 let queue = Promise.resolve();
 /** Run state-changing work one at a time, so ⌥1 ⌥2 pressed quickly can't interleave. */
 function serial(fn) {
@@ -83,8 +88,9 @@ export async function tabWorkspaces() {
   const { list, active } = await getState();
   const map = new Map();
   const tabs = await browser.tabs.query({});
-  await Promise.all(tabs.filter((t) => !t.incognito).map(async (t) => {
-    let ws = await browser.sessions.getTabValue(t.id, TAB_KEY).catch(() => undefined);
+  await Promise.all(liveTabs(tabs).filter((t) => !t.incognito).map(async (t) => {
+    let ws;
+    try { ws = await browser.sessions.getTabValue(t.id, TAB_KEY); } catch { gone.add(t.id); return; } // only a gone tab rejects
     if (!list.some((w) => w.id === ws)) { ws = active; await browser.sessions.setTabValue(t.id, TAB_KEY, ws).catch(() => {}); }
     map.set(t.id, ws);
   }));
@@ -111,6 +117,7 @@ export async function onTabCreated(tab) {
 
 export function onTabRemoved(tabId) {
   cache?.delete(tabId);
+  gone.add(tabId);
 }
 
 /** Activating a tab from another workspace (URL-bar "Switch to tab", undo close…) switches to that workspace. */
@@ -126,18 +133,24 @@ export function onTabActivated({ tabId }) {
   });
 }
 
+/** Show or hide tabs in one call; if one of them is gone (the whole call throws), do the rest one by one. */
+async function eachTab(fn, ids) {
+  if (!ids.length) return;
+  await fn(ids).catch(() => Promise.all(ids.map((tabId) => fn([tabId]).catch(() => gone.add(tabId)))));
+}
+
 /** Show the active workspace's tabs and hide the rest, in every normal window. */
 async function applyActive(id, preferTabId) {
   const map = await tabWorkspaces();
   const wins = await browser.windows.getAll({ populate: true, windowTypes: ['normal'] });
   for (const win of wins) {
     if (win.incognito) continue;
-    const plan = planSwitch(win.tabs, (t) => map.get(t.id) ?? id, id, preferTabId);
-    if (plan.show.length) await browser.tabs.show(plan.show);
+    const plan = planSwitch(liveTabs(win.tabs), (t) => map.get(t.id) ?? id, id, preferTabId);
+    await eachTab((ids) => browser.tabs.show(ids), plan.show);
     // Hidden tabs can't be active: activate first, then hide.
-    if (plan.activate != null) await browser.tabs.update(plan.activate, { active: true });
-    else { const t = await browser.tabs.create({ windowId: win.id, active: true }); await assign(t.id, id); }
-    if (plan.hide.length) await browser.tabs.hide(plan.hide);
+    const activated = plan.activate != null && await browser.tabs.update(plan.activate, { active: true }).then(() => true, () => false);
+    if (!activated) { const t = await browser.tabs.create({ windowId: win.id, active: true }); await assign(t.id, id); }
+    await eachTab((ids) => browser.tabs.hide(ids), plan.hide);
   }
   await updateButton();
 }
@@ -190,7 +203,8 @@ export async function switchToIndex(i) {
 }
 
 export async function listWorkspaces() {
-  const [state, map, tabs] = await Promise.all([getState(), tabWorkspaces(), browser.tabs.query({ pinned: false })]);
+  const [state, map] = await Promise.all([getState(), tabWorkspaces()]);
+  const tabs = liveTabs(await browser.tabs.query({ pinned: false }));
   const count = (id) => tabs.filter((t) => !t.incognito && (map.get(t.id) ?? state.active) === id).length;
   return { active: state.active, list: state.list.map((w) => ({ ...w, tabs: count(w.id) })) };
 }

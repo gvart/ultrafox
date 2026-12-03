@@ -12,6 +12,12 @@ ID = '{b874cd06-da92-4e0a-b85a-b79c6f8bf33f}'
 BTN = '_b874cd06-da92-4e0a-b85a-b79c6f8bf33f_-browser-action'
 subprocess.run([os.path.join(HERE, 'launch.sh')] + (['dark'] if DARK else []), check=True)
 m = M(port=PORT)
+# An everyday profile: tabs (one pinned, two in a group) are already open when the add-on is installed.
+m.ctx('chrome')
+m.js("""const P=Services.scriptSecurityManager.getSystemPrincipal(); const add=u=>gBrowser.addTab(u,{triggeringPrincipal:P});
+const t=[1,2,3,4,5].map(i=>add('https://example.com/?pre'+i)); gBrowser.pinTab(t[0]); gBrowser.addTabGroup([t[1],t[2]],{label:'Pre',color:'green'});
+gBrowser.selectedTab=t[4];""")
+time.sleep(1.5)
 m.install(EXT); time.sleep(1.5)
 checks = {}
 def check(name, ok, detail=''):
@@ -46,6 +52,86 @@ def chrome_shot(name):
     m.ctx('chrome'); m.shot(f'{OUT}/{name}.png'); m.ctx('content')
 
 base = ext_page()
+
+# ── a closed tab Firefox still lists (the user's "switching doesn't work") ──
+# A tab whose closing animation never ends (a !important max-width in userChrome.css did that) stays in tabs.query and
+# windows.getAll, but every API call naming it throws "Invalid tab ID" — which used to abort the whole switch.
+# The sheet below recreates that independently of the theme.
+ZOMBIE_CSS = 'data:text/css,' + '.tabbrowser-tab{max-width:200px !important}'
+def zombie_sheet(on):
+    m.ctx('chrome')
+    m.js(f"const u=Services.io.newURI(arguments[0]); const w=window.windowUtils; {'w.loadSheet(u, w.AUTHOR_SHEET)' if on else 'w.removeSheet(u, w.AUTHOR_SHEET)'}", [ZOMBIE_CSS])
+def popup_js(code):
+    """Run `code` in the open action popup (a frame script; Marionette can't switch into the popup's browser)."""
+    m.ctx('chrome')
+    return m.js("""const done=arguments[arguments.length-1];
+      const b=document.querySelector('.webextension-popup-browser'); if (!b) return done('no popup');
+      const mm=b.messageManager, name='uf-test-'+Math.random();
+      mm.addMessageListener(name, function l(msg){ mm.removeMessageListener(name,l); done(msg.data); });
+      mm.loadFrameScript('data:,'+encodeURIComponent('(function(){let r; try { r=(function(){'+arguments[0]+'}).call(content); } catch(e){ r="ERR "+e; } sendAsyncMessage('+JSON.stringify(name)+', String(r)); })()'), false);
+      setTimeout(()=>done('timeout'), 3000);""", [code], async_=True)
+def open_popup():
+    m.ctx('chrome'); m.js("document.getElementById('extension-notification-panel')?.hidePopup()"); time.sleep(0.3)
+    m.click(f'#{BTN} .unified-extensions-item-action-button')
+    for _ in range(20):
+        time.sleep(0.5)
+        if popup_js('return content.document.querySelectorAll(".ws").length') not in ('0', 'no popup', 'timeout'): break
+def close_panels():
+    m.ctx('chrome'); m.js("for (const p of document.querySelectorAll('panel[panelopen=true]')) p.hidePopup()"); time.sleep(0.4)
+def zombies():
+    m.ctx('chrome'); return m.js("return gBrowser.tabs.filter(t=>t.closing).length")
+def stop_background():
+    """Unload the event page, as Firefox does when it idles: in-memory state is lost."""
+    m.ctx('chrome')
+    m.js("const done=arguments[arguments.length-1]; WebExtensionPolicy.getByID(arguments[0]).extension.terminateBackground({disableResetIdleForTest:true}).then(()=>done(1), e=>done(String(e)))", [ID], async_=True)
+    time.sleep(0.5)
+    return m.js("return WebExtensionPolicy.getByID(arguments[0]).extension.backgroundState", [ID])
+
+pre = visible()
+check('tabs open before the install join Home', bx("return (await browser.runtime.sendMessage({type:'ws:list'})).list.map(w=>w.name+':'+w.tabs).join()") == f'Home:{len(pre)}', pre)
+zombie_sheet(True)
+m.ctx('chrome'); m.js("gBrowser.selectedTab = gBrowser.visibleTabs.find(t => t.linkedBrowser.currentURI.spec.endsWith('?pre5'))"); time.sleep(0.5)
+m.keys('', 'w'); time.sleep(1.5)  # ⌘W (the user closes a tab)
+pre = visible()
+zid = bx("const t=(await browser.tabs.query({})).find(t=>t.url.endsWith('?pre5')); if (!t) return 'not listed'; try { await browser.tabs.get(t.id); return 'alive'; } catch { return t.id; }")
+check('precondition: the closed tab is still listed but no longer valid', zombies() == 1 and isinstance(zid, int), [zombies(), zid])
+open_popup()
+popup_js('content.document.getElementById("new").click(); return 1'); time.sleep(1)
+popup_js('content.document.getElementById("edit").click(); return 1'); time.sleep(1)  # "Done"
+counts = popup_js('return [...content.document.querySelectorAll(".ws .count")].map(e=>e.textContent).join()')
+check('the popup counts only live tabs', counts == f'{len(pre)},0', counts)
+popup_js('content.document.querySelectorAll(".ws")[1].click(); return 1'); time.sleep(1.5)
+close_panels()
+v = visible()
+check('clicking a new workspace in the popup switches to it, despite the closed tab', len(v) == 1 and 'home/home.html' in v[0], v)
+m.ctx('chrome'); m.keys('', 't'); time.sleep(1.5)  # ⌘T
+m.ctx('chrome'); m.click('#tabs-newtab-button'); time.sleep(1.5)  # the strip's +
+v = visible()
+check('⌘T and + open tabs in the new workspace', len(v) == 3 and all('home/home.html' in u for u in v), v)
+alt('1')
+check('⌥1 shows exactly the Home tabs', visible() == pre, visible())
+alt('2')
+check('⌥2 shows exactly the new workspace\'s tabs', visible() == v, visible())
+# idle variant: close another tab, then unload the event page, so neither its cache nor onRemoved survives
+alt('1')
+m.ctx('chrome'); m.js("gBrowser.selectedTab = gBrowser.visibleTabs.find(t => t.linkedBrowser.currentURI.spec.endsWith('?pre4'))"); time.sleep(0.5)
+m.keys('', 'w'); time.sleep(1.5)
+pre = visible()
+bg = stop_background()
+check('precondition: two closed tabs linger and the event page is stopped', zombies() == 2 and bg == 'stopped', [zombies(), bg])
+alt('2')
+check('after the event page restarts, ⌥2 still switches', visible() == v, visible())
+alt('1')
+check('…and ⌥1 back', visible() == pre, visible())
+zombie_sheet(False)
+# Finish those closes by hand: an add-on reload (below) would give them fresh, valid ids.
+m.ctx('chrome'); m.js("for (const t of gBrowser.tabs.filter(t => t.closing)) gBrowser._endRemoveTab(t)")
+# leave only Home, as the rest of this file expects
+bx("""const {list}=await browser.runtime.sendMessage({type:'ws:list'}); const id=list[1].id;
+const map=(await browser.tabs.query({})).filter(t=>t.url.endsWith('home/home.html')); await browser.tabs.remove(map.map(t=>t.id));
+await browser.runtime.sendMessage({type:'ws:delete', id}); return 1""")
+alt('1')
+
 m.ctx('chrome')
 m.js("""const P=Services.scriptSecurityManager.getSystemPrincipal();
 const add=u=>gBrowser.addTab(u,{triggeringPrincipal:P});
