@@ -52,6 +52,15 @@ UF_PORT=2846 UF_PROFILE=ultrafox-e2e-bm python3 tests/e2e/bookmarks.py /tmp/ultr
 python3 tests/e2e/theme.py /tmp/ultrafox-theme [dark]
 ```
 
+`groups.py` checks Firefox's tab groups in the bottom strip with real drag sessions (EventUtils, which Marionette ships, so
+Firefox's own tab drag code decides): the "make a group" cue, a group made by dropping a tab on another, naming and colouring it
+in the editor, folding and unfolding with a real click (plus a frame paused half way), right-click to edit, dragging tabs out
+next to the group and elsewhere, dropping on a folded label, dragging a whole group, no tab left stuck closing, reduced motion,
+and groups per workspace. The editor is a popup, so it is checked through its computed styles:
+```sh
+UF_PORT=2850 UF_PROFILE=ultrafox-e2e-groups python3 tests/e2e/groups.py /tmp/ultrafox-groups [dark]
+```
+
 Set `FIREFOX=/path/to/firefox` to use a different binary. `UF_PORT` (default 2828) and `UF_PROFILE` (default
 `ultrafox-e2e-profile`, a folder in `$TMPDIR`) let several runs share a machine: `UF_PORT=2830 UF_PROFILE=ultrafox-e2e-tabs python3 tests/e2e/tabs.py …`.
 Marionette screenshots don't render `backdrop-filter`, so glass blur is missing from them, though it works in the real browser.
