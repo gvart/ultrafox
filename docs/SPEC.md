@@ -269,6 +269,10 @@ import and backup (a JSON snapshot), a note about the shortcut, and the one-line
   (`tabs.hide`, permission `tabHide`), then activates the workspace's most recently used tab, or opens a new tab if it has none.
   Pinned tabs stay visible in every workspace (Zen's "essentials"; Firefox can't hide pinned tabs anyway). Private windows are
   never touched. Switches are serialised, so quick ⌥1 ⌥2 presses can't interleave.
+  A closed tab that Firefox still lists (one stuck in its closing animation: `tabs.query` has it, every call naming it throws
+  "Invalid tab ID") is left out of switching, counts and auto-archive. It is recognised from `tabs.onRemoved`, or from a
+  rejected `sessions.getTabValue` when the cache is rebuilt. Show and hide fall back to one tab at a time, and a failed
+  activation opens a new tab, so one bad id can't leave a switch half done.
 - **New tabs** join the active workspace; a tab opened from another tab inherits its workspace; restored tabs
   (undo close, session restore) keep the one they had. Activating a tab from another workspace by other means
   (URL-bar "Switch to tab", undo close) switches to that workspace.

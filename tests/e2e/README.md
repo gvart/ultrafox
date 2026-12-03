@@ -20,7 +20,9 @@ What it does:
 8. Saves screenshots (home, graph, Spotlight on home / for an event / on a web page, `[[` autocomplete, settings).
 
 `tabs.py` checks workspaces and auto-archive the same way (switching with the real ⌥1/⌥2, hidden tabs in `gBrowser.visibleTabs`,
-the mapping after an add-on reload, the tab-strip button and its popup, Spotlight sections):
+the mapping after an add-on reload, the tab-strip button and its popup, Spotlight sections). It starts like an everyday profile,
+with tabs open before the install, and switches through the real popup while a closed tab is still listed (stuck in its closing
+animation), also after the event page has been unloaded:
 ```sh
 python3 tests/e2e/tabs.py /tmp/ultrafox-tabs [dark]
 ```
