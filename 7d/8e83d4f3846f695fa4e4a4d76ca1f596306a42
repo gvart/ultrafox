@@ -1,0 +1,49 @@
+tests/unit/archive.test.mjs
+  s_e513e924d7e74b::t_675fff3b8f2360 1-41
+extension/lib/archive.js
+  s_e513e924d7e74b::t_f4543587c2be7f 1-98
+extension/options/options.css
+  s_e513e924d7e74b::t_cfdbb3fd10f39b 108-122
+tests/e2e/tabs.py
+  s_e513e924d7e74b::t_93ae3a9becca1b 190
+  s_e513e924d7e74b::t_28400f1ca2b583 165-189,191-206,209
+extension/spotlight/spotlight.css
+  s_e513e924d7e74b::t_bbd96ad1fb9050 133-134
+docs/SPEC.md
+  s_e513e924d7e74b::t_79b563a5201fdb 178-179,232-247
+  s_e513e924d7e74b::t_dbac28a8d8f8de 248
+extension/options/options.js
+  s_e513e924d7e74b::t_cfdbb3fd10f39b 211-253,310-311
+README.md
+  s_e513e924d7e74b::t_79b563a5201fdb 22,38-40
+extension/options/options.html
+  s_e513e924d7e74b::t_cfdbb3fd10f39b 75-91
+extension/background.js
+  s_e513e924d7e74b::t_973122202c4480 355-381,385-387,389-391
+  s_e513e924d7e74b::t_bbd96ad1fb9050 382-384,388
+  s_e513e924d7e74b::t_08ec47f19aa639 9,149,189
+extension/lib/fuzzy.js
+  s_e513e924d7e74b::t_f09dda28c3c48f 45,79-80
+extension/lib/store.js
+  s_e513e924d7e74b::t_0204b83fc71a4f 5,16-17
+extension/spotlight/spotlight.html
+  s_e513e924d7e74b::t_3255532ac6f585 28
+extension/spotlight/spotlight.js
+  s_e513e924d7e74b::t_e5fc8e3df753a8 15,17,23,103,129,153
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "7d8e83d4f3846f695fa4e4a4d76ca1f596306a42",
+  "prompts": {},
+  "sessions": {
+    "s_e513e924d7e74b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "823737ca-5ae9-4c64-9cb8-b219834acd80",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Vladlen Gladis <vladlen.gladis@deliveryhero.com>"
+    }
+  }
+}
