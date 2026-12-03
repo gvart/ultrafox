@@ -124,14 +124,22 @@ async function createIn(ws, props) {
   } finally { ownCreates.delete(p); }
 }
 
-/** The tab once it has stopped loading (at most ~1.5 s), or null if it's gone. */
-async function settled(tabId) {
-  for (let i = 0; i < 15; i++) {
-    const t = await browser.tabs.get(tabId).catch(() => null);
-    if (!t || t.status === 'complete') return t;
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  return browser.tabs.get(tabId).catch(() => null);
+/** The tab as soon as it has stopped loading (at most ~1.5 s), or null if it's gone. */
+function settled(tabId) {
+  return new Promise((resolve) => {
+    const done = (t) => {
+      clearTimeout(timer);
+      browser.tabs.onUpdated.removeListener(onStatus);
+      browser.tabs.onRemoved.removeListener(onGone);
+      resolve(t);
+    };
+    const onStatus = (id, change, t) => { if (change.status === 'complete') done(t); };
+    const onGone = (id) => { if (id === tabId) done(null); };
+    const timer = setTimeout(() => browser.tabs.get(tabId).then(done, () => done(null)), 1500);
+    browser.tabs.onUpdated.addListener(onStatus, { tabId, properties: ['status'] });
+    browser.tabs.onRemoved.addListener(onGone);
+    browser.tabs.get(tabId).then((t) => { if (t.status === 'complete') done(t); }, () => done(null));
+  });
 }
 
 /**

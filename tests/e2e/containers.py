@@ -74,6 +74,10 @@ def stop_background():
     return m.js("return WebExtensionPolicy.getByID(arguments[0]).extension.backgroundState", [ID])
 
 base = ext_page()
+# Every request to the page server, with the container it left in (0 = Firefox's default one).
+chrome("""window.__req = []; Services.obs.addObserver({ observe(s) { const ch = s.QueryInterface(Ci.nsIHttpChannel);
+  if (ch.URI.spec.startsWith(arguments[0])) window.__req.push([ch.URI.spec, ch.loadInfo.originAttributes.userContextId]); } }, 'http-on-opening-request')""".replace('arguments[0]', repr(SITE)))
+def default_requests(path): return chrome("return window.__req.filter(([u, c]) => u === arguments[0] && c === 0).length", [SITE + path])
 check('Firefox has containers turned on', user_context_pref is True or chrome("return Services.prefs.getBoolPref('privacy.userContext.enabled')") is True)
 
 # A workspace made before this feature: stored without any container fields.
@@ -120,10 +124,12 @@ bx("await browser.storage.local.remove('note:cnt1'); return 1")
 # ⌘T and typing an address at once, before the swap (awake here; again below with the event page unloaded)
 m.ctx('chrome'); m.keys('', 't'); chrome("gURLBar.focus(); gURLBar.value=arguments[0]; gURLBar.handleCommand()", [SITE + '/fast1']); time.sleep(2.5)
 check('⌘T and an address typed at once still load in Work\'s container', tab_store(SITE + '/fast1') == WORK, tab_store(SITE + '/fast1'))
+print(f"     (…requests for it in Firefox's default container: {default_requests('/fast1')}, when typed before the new tab is reopened)")
 
 # ── the goal: a login in Work isn't seen in Home ──
 type_url(SITE + '/w1')
 check('a typed URL in a new Work tab loads in Work\'s container', tab_store(SITE + '/w1') == WORK, tab_store(SITE + '/w1'))
+check('…and no request for it left in Firefox\'s default container', default_requests('/w1') == 0, default_requests('/w1'))
 in_tab('/w1', "document.cookie='uf=work; max-age=3600; path=/'; return 1")
 type_url(SITE + '/w2')
 check('positive control: another Work tab sees the Work cookie', 'uf=work' in cookie('/w2'), cookie('/w2'))
@@ -143,6 +149,7 @@ check('…and stays in Work', bx(f"const [t]=await Q('{SITE}/linked'); return br
 # an external link (another app opening a URL) while in Work
 chrome("window.browserDOMWindow.openURI(Services.io.newURI(arguments[0]), null, Ci.nsIBrowserDOMWindow.OPEN_NEWTAB, Ci.nsIBrowserDOMWindow.OPEN_EXTERNAL, Services.scriptSecurityManager.getSystemPrincipal())", [SITE + '/ext']); time.sleep(2.5)
 check('a link from another app opens in Work\'s container', tab_store(SITE + '/ext') == WORK and 'uf=work' in cookie('/ext'), [tab_store(SITE + '/ext'), cookie('/ext')])
+print(f"     (…its requests by container: {chrome('return window.__req.filter(([u]) => u === arguments[0]).map(([, c]) => c)', [SITE + '/ext'])})")
 chrome_shot('strip-work')
 m.ctx('chrome')
 line = m.js("""const t=gBrowser.visibleTabs.find(t=>!t.pinned && !t.selected); const l=t.querySelector('.tab-context-line'); const r=l.getBoundingClientRect();
@@ -152,12 +159,14 @@ check('Firefox\'s own container line shows on Work\'s tabs with the theme', line
 # ── moving a Home tab to Work (Spotlight "Move tab to …") reopens it in Work's container ──
 alt('1')
 tid = bx(f"return (await Q('{SITE}/h1'))[0].id")
+h1_default = default_requests('/h1')  # loaded in Home: rightly in the default container
 n_before = bx("return (await browser.tabs.query({})).length")
 bx(f"await browser.runtime.sendMessage({{type:'open', item:{{kind:'action', id:'move-tab-ws', ws:{work['id']!r}}}, originTabId:{tid}}}); return 1"); time.sleep(1.5)
 st = bx(f"const ts=await Q('{SITE}/h1'); return [ts.length, ts[0]?.cookieStoreId, ts[0]?.id !== {tid}, (await browser.runtime.sendMessage({{type:'ws:list'}})).active, ts[0] && await browser.sessions.getTabValue(ts[0].id,'ws')]")
 check('Move tab to Work: reopened in Work\'s container at the same URL, and followed there', st[0] == 1 and st[1] == WORK and st[2] and st[3] == work['id'] and st[4] == work['id'], st)
 check('…which now sees Work\'s cookie', 'uf=work' in cookie('/h1'), cookie('/h1'))
 check('…and no tab was lost', bx("return (await browser.tabs.query({})).length") == n_before, n_before)
+check('…and moving it sent no request in Firefox\'s default container', default_requests('/h1') == h1_default, [h1_default, default_requests('/h1')])
 
 # ── archive + restore keeps the container ──
 bx("const {settings}=await browser.storage.local.get('settings'); await browser.storage.local.set({settings:{...settings, autoArchive:true, archiveAfterHours: 0.0005}}); return 1")

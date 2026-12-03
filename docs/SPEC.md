@@ -32,8 +32,11 @@ Each part works without the other. Together they give the full experience.
   tooling cannot capture them).
 - **Containers (checked 2026-12-03).** `privacy.userContext.enabled` is already `true` in a fresh 161 profile, before any
   add-on asks. ⌘T, the strip's + and a link from another app all create a tab as `about:blank` / `status: complete` /
-  `firefox-default`; only the first `tabs.onUpdated` URL tells them apart (the UltraFox Home URL vs. the link). `tabs.create`
-  with a `cookieStoreId` and no URL keeps the address bar focused. `contextualIdentities.remove` leaves that container's open tabs
+  `firefox-default`; the first `tabs.onUpdated` URL tells them apart (the UltraFox Home URL vs. the link). Their creation-time
+  title differs too ("New Tab", localised, vs. the link's URL without its scheme), but acting on it gains nothing: the new tab
+  page's document already exists ~15 ms after ⌘T, before `onCreated` reaches the add-on, and the container's tab starts no
+  sooner. Closing the old tab at once instead of letting it settle loses an address submitted there in the first ~20 ms
+  (`tests/e2e/newtab_perf.py` measures ⌘T). `tabs.create` with a `cookieStoreId` and no URL keeps the address bar focused. `contextualIdentities.remove` leaves that container's open tabs
   open (still listed with the removed id). With the theme, Firefox's own `.tab-context-line` stays visible on container tabs:
   a 2 px line in the container colour along the top of the tab, light and dark, so the theme adds no cue of its own.
   `cookies.getAll` sees only hosts the add-on has access to.
@@ -384,8 +387,11 @@ import and backup (a JSON snapshot), a note about the shortcut, and the one-line
     new tab page / UltraFox Home and `about:blank`; never pinned or private tabs or privileged pages. New tabs start as
     `about:blank`, so the first URL decides (§1): ⌘T, + and typed addresses reopen as a new tab page at once, a link from
     another app with its URL (its first request has already gone out in the default container: there is no `webRequest`).
-    The swap takes tens of milliseconds; the old new-tab page stays until it has finished loading, so an address submitted
-    there before the swap is carried over (it loads once in the default container), and the address bar keeps the focus.
+    The new tab in the container is selected ~35 ms after ⌘T, before the old one has painted (Home paints ~20 ms later than
+    without a container; right after the event page was unloaded it is selected only after ~70–90 ms, so the old one's Home
+    can show briefly). The old new-tab page, no longer shown, stays until it has finished loading (~70 ms), so an address
+    submitted there before the swap is carried over (it loads once in the default container), and the address bar keeps the
+    focus. That window is ~10 ms while the event page is awake and up to ~100 ms right after it was unloaded.
     Tabs opened from a contained tab inherit its container in Firefox and are left alone. Later navigations never reopen a tab.
     Tabs UltraFox opens itself (a workspace's first tab, restores) are created in the right container directly.
     Uncontained workspaces accept tabs in any container.
