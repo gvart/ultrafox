@@ -1,5 +1,5 @@
 // Home page bootstrap: clock, wallpaper, panels, view switching, Spotlight overlay.
-import { getSettings, saveSettings } from '../lib/store.js';
+import { getSettings, saveSettings, listNotes } from '../lib/store.js';
 import { installFor, INSTALL_DOCS } from '../lib/browser-theme.js';
 import { initBookmarks } from './bookmarks.js';
 import { initNotes } from './notes.js';
@@ -7,6 +7,8 @@ import { initCalendar } from './calendar.js';
 import { initGraph } from './graph.js';
 
 const $ = (id) => document.getElementById(id);
+// Load timing, read by tests/e2e/perf.py: uf:clock, uf:settings, uf:<panel> when each panel is filled, uf:done, uf:painted.
+const mark = (name) => performance.mark('uf:' + name);
 
 async function openUrl(url, newTab) {
   if (newTab) await browser.tabs.create({ url, active: false });
@@ -22,11 +24,12 @@ function tickClock() {
   $('date').textContent = dateFmt.format(now);
 }
 tickClock();
+mark('clock');
 setInterval(tickClock, 10000);
 
 // ── settings → look ──
-async function applySettings() {
-  const s = await getSettings();
+async function applySettings(settings) {
+  const s = settings || await getSettings();
   const wp = $('wallpaper');
   if (s.wallpaper === 'custom' && s.customWallpaper?.startsWith('data:image/')) {
     wp.removeAttribute('data-wallpaper');
@@ -108,8 +111,7 @@ const reportScheme = () => browser.runtime.sendMessage({ type: 'apply-theme', da
 darkMq.addEventListener('change', reportScheme);
 
 // "Finish the look": the userChrome.css theme can't come from an add-on, so offer the one-line installer.
-async function initThemeHint() {
-  const s = await getSettings();
+async function initThemeHint(s) {
   const card = $('theme-hint');
   const { command, shell } = installFor((await browser.runtime.getPlatformInfo()).os);
   card.hidden = !!s.themeHintDismissed;
@@ -129,13 +131,23 @@ async function initThemeHint() {
 
 // ── start ──
 (async () => {
-  await applySettings();
+  // One settings read for the look, the theme hint and the calendar; the panels' storage reads run side by side.
+  const settings = await getSettings();
+  await applySettings(settings);
+  mark('settings');
+  initThemeHint(settings);
+  const notesList = listNotes();
+  const bookmarksLoaded = bookmarks.load().then(() => mark('bookmarks'));
+  const calendarLoaded = calendar.load(settings).then(() => mark('calendar'));
+  await bookmarksLoaded; // notes render after bookmarks, so [[Bookmark]] links resolve on the first render
+  await notes.start(location.hash, notesList);
+  mark('notes');
+  if (location.hash === '#graph') { setView('graph'); mark('graph'); }
+  await calendarLoaded;
+  mark('done');
+  requestAnimationFrame(() => requestAnimationFrame(() => mark('painted')));
+  // Wakes the event page and restyles Firefox's toolbars: keep it off the page's first frames.
   reportScheme();
-  initThemeHint();
-  await bookmarks.load();
-  await notes.start(location.hash);
-  await calendar.load();
-  if (location.hash === '#graph') setView('graph');
 })();
 
 // Capture to Inbox: the context menu or ⌥⇧K used on this page (background can't inject a toast into extension pages).

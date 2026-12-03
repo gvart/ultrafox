@@ -1,5 +1,5 @@
 // Notes panel: list, editor/preview, [[ autocomplete, backlinks.
-import { listNotes, getNote, createNote, saveNote, deleteNote } from '../lib/store.js';
+import { listNotes, getNote, createNote, saveNote, deleteNote, NOTE_INDEX } from '../lib/store.js';
 import { mergeEdits } from '../lib/merge.js';
 import { buildLinkIndex } from '../lib/wikilinks.js';
 import { fuzzyMatch } from '../lib/fuzzy.js';
@@ -41,8 +41,8 @@ export function initNotes({ getBookmarks, openUrl }) {
     index = buildLinkIndex(notes, getBookmarks());
   }
 
-  async function reload() {
-    notes = await listNotes();
+  async function reload(list) {
+    notes = await (list || listNotes());
     rebuildIndex();
     renderList();
     if (current) {
@@ -72,6 +72,13 @@ export function initNotes({ getBookmarks, openUrl }) {
   let frozenOrder = null;
   const rank = (n) => { const i = frozenOrder.indexOf(n.id); return i < 0 ? -1 : i; };
 
+  // The list is rebuilt several times while a page opens; each note's excerpt is worked out once.
+  const excerpts = new WeakMap();
+  const excerptOf = (n) => {
+    if (!excerpts.has(n)) excerpts.set(n, noteExcerpt(n.body) || 'Empty note');
+    return excerpts.get(n);
+  };
+
   function renderList() {
     const list = $('note-items');
     list.replaceChildren();
@@ -85,7 +92,7 @@ export function initNotes({ getBookmarks, openUrl }) {
       b.setAttribute('aria-current', String(n.id === current?.id));
       const t = document.createElement('span'); t.className = 't'; t.textContent = n.title;
       const d = document.createElement('span'); d.className = 'd'; d.textContent = ago(n.updated); t.prepend(d);
-      const s = document.createElement('span'); s.className = 's'; s.textContent = noteExcerpt(n.body) || 'Empty note';
+      const s = document.createElement('span'); s.className = 's'; s.textContent = excerptOf(n);
       b.append(t, s);
       b.addEventListener('click', () => openNote(n.id));
       li.append(b);
@@ -341,12 +348,13 @@ export function initNotes({ getBookmarks, openUrl }) {
   }
 
   browser.storage.onChanged.addListener((changes) => {
-    if (Object.keys(changes).some((k) => k.startsWith('note:'))) reload();
+    if (Object.keys(changes).some((k) => k.startsWith('note:') || k === NOTE_INDEX)) reload();
   });
 
   return {
-    async start(hash) {
-      await reload();
+    /** list: an optional listNotes() already in flight. */
+    async start(hash, list) {
+      await reload(list);
       const m = /^#note=(.+)$/.exec(hash);
       if (hash === '#new') return newNote();
       if (m && notes.some((n) => n.id === decodeURIComponent(m[1]))) return openNote(decodeURIComponent(m[1]));

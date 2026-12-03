@@ -2,7 +2,7 @@
 import { rankItems, parseQuery } from './lib/fuzzy.js';
 import { parseICS, expandEvents } from './lib/ics.js';
 import { safeHref, hostOf, findMeetingLink } from './lib/url.js';
-import { getSettings, listNotes, flatBookmarks, getFeedCache } from './lib/store.js';
+import { getSettings, listNotes, flatBookmarks, getFeedCache, syncNoteIndex, NOTE_INDEX } from './lib/store.js';
 import { toPlainText } from './lib/markdown.js';
 import { browserTheme } from './lib/browser-theme.js';
 import * as ws from './lib/workspaces.js';
@@ -50,7 +50,8 @@ const cache = { bookmarks: null, notes: null };
 const invalidate = (k) => () => { cache[k] = null; };
 for (const ev of ['onCreated', 'onRemoved', 'onChanged', 'onMoved']) browser.bookmarks[ev]?.addListener(invalidate('bookmarks'));
 browser.storage.onChanged.addListener((changes) => {
-  if (Object.keys(changes).some((k) => k.startsWith('note:'))) cache.notes = null;
+  if (Object.keys(changes).some((k) => k.startsWith('note:') || k === NOTE_INDEX)) cache.notes = null;
+  syncNoteIndex(changes);
   if (changes.settings) { scheduleFeeds(); applyBrowserTheme(); }
 });
 

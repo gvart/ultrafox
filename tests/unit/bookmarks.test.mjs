@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { iconHost, keepableIcon, rememberIcon, iconSources, MAX_DATA_URI } from '../../extension/lib/favicons.js';
+import { iconHost, keepableIcon, rememberIcon, iconSources, MAX_DATA_URI, MAX_BYTES } from '../../extension/lib/favicons.js';
 import { bookmarkUrl } from '../../extension/lib/url.js';
 
 const DAY = 864e5;
@@ -38,6 +38,20 @@ test('favicons: the least recently seen hosts go past the cap', () => {
   let map = {};
   for (let i = 0; i < 5; i++) map = rememberIcon(map, `https://h${i}.com/`, `https://h${i}.com/i.png`, i, 3) || map;
   assert.deepEqual(Object.keys(map).sort(), ['h2.com', 'h3.com', 'h4.com']);
+});
+
+test('favicons: the map stays under its byte budget, oldest hosts first; oversized old icons are dropped', () => {
+  assert.equal(MAX_DATA_URI, 4 * 1024);
+  const icon = (i) => 'data:image/png;base64,' + String(i).padStart(4, '0') + 'A'.repeat(3000);
+  let map = {};
+  for (let i = 0; i < 10; i++) map = rememberIcon(map, `https://h${i}.com/`, icon(i), i, 500, 10_000) || map;
+  const left = Object.keys(map).sort();
+  assert.deepEqual(left, ['h7.com', 'h8.com', 'h9.com']);
+  assert.ok(Object.entries(map).reduce((n, [h, v]) => n + h.length + v.icon.length, 0) <= 10_000);
+  // a cache written under the old 32 KB limit sheds its big icons on the next write
+  const old = { 'big.com': { icon: 'data:image/png;base64,' + 'A'.repeat(20_000), t: 1 }, 'ok.com': { icon: 'https://ok.com/i.png', t: 2 } };
+  assert.deepEqual(Object.keys(rememberIcon(old, 'https://new.com/', 'https://new.com/i.png', 3)).sort(), ['new.com', 'ok.com']);
+  assert.equal(MAX_BYTES, 1024 * 1024);
 });
 
 test('favicons: remembered icon first, then the origin’s /favicon.ico; nothing for other schemes', () => {

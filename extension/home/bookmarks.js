@@ -169,12 +169,13 @@ export function initBookmarks({ onChange, openUrl }) {
   }
 
   async function load() {
+    const iconsRead = browser.storage.local.get(FAVICONS_KEY); // in parallel with the tree
     roots = await browser.bookmarks.getTree();
     byId.clear();
     const walk = (n) => { byId.set(n.id, n); (n.children || []).forEach(walk); };
     roots.forEach(walk);
-    flat = await flatBookmarks();
-    icons = (await browser.storage.local.get(FAVICONS_KEY))[FAVICONS_KEY] || {};
+    flat = await flatBookmarks(roots);
+    icons = (await iconsRead)[FAVICONS_KEY] || {};
     render();
     onChange?.(flat);
   }

@@ -61,6 +61,16 @@ and groups per workspace. The editor is a popup, so it is checked through its co
 UF_PORT=2850 UF_PROFILE=ultrafox-e2e-groups python3 tests/e2e/groups.py /tmp/ultrafox-groups [dark]
 ```
 
+`perf.py` times the home page: it seeds a realistic profile (≈500 bookmarks in nested folders, 50 linked notes, two ICS
+feeds with a few hundred events including recurring ones from years back, 300 archived tabs, a ~1 MB site icon cache, 20 open
+tabs), opens new tabs like ⌘T and prints the median ms from the keypress to each `uf:*` mark `home.js` sets (clock, settings,
+each panel filled, done, painted after two frames). Variants: `cold` (first open, event page unloaded first), `warm`, `asleep`
+(event page unloaded before each open) and `graph` (`home.html#graph`). Raw numbers go to `<outdir>/perf.json`. Other Firefox
+runs on the same machine skew the numbers; compare runs made back to back.
+```sh
+[RUNS=12] [PERF_WALLPAPER=1] UF_PORT=2848 UF_PROFILE=ultrafox-e2e-perf python3 tests/e2e/perf.py /tmp/ultrafox-perf
+```
+
 Set `FIREFOX=/path/to/firefox` to use a different binary. `UF_PORT` (default 2828) and `UF_PROFILE` (default
 `ultrafox-e2e-profile`, a folder in `$TMPDIR`) let several runs share a machine: `UF_PORT=2830 UF_PROFILE=ultrafox-e2e-tabs python3 tests/e2e/tabs.py …`.
 Marionette screenshots don't render `backdrop-filter`, so glass blur is missing from them, though it works in the real browser.
