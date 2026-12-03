@@ -38,6 +38,15 @@ Firefox's menus aren't part of window screenshots, so the menus are checked thro
 UF_PORT=2834 UF_PROFILE=ultrafox-e2e-containers python3 tests/e2e/containers.py /tmp/ultrafox-containers [dark]
 ```
 
+`bookmarks.py` checks the home page's bookmark menu and site icons with two small local servers (`127.0.0.1:$UF_HTTP`, default
+8846, serves icons; the next port answers 404): New folder / New bookmark (a `javascript:` address is refused), Edit, Rename,
+Delete + Undo at the same place, the folder delete confirm, Shift+F10 / arrows / Enter / Esc with focus coming back, the **+**
+button, closing on outside click and scroll, collapse state across live reloads, `/favicon.ico` as an `<img>`, the letter when
+it fails, nothing asked for bookmarklets, and the icon remembered from an open tab. Screenshots get a `-dark` suffix in dark mode:
+```sh
+UF_PORT=2846 UF_PROFILE=ultrafox-e2e-bm python3 tests/e2e/bookmarks.py /tmp/ultrafox-bm [dark]
+```
+
 `theme.py` checks the userChrome.css theme on its own (closing a tab with a real click on its close button, video and window fullscreen, the see-through glass frame):
 ```sh
 python3 tests/e2e/theme.py /tmp/ultrafox-theme [dark]

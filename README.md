@@ -47,7 +47,8 @@ UltraFox has two parts. Firefox add-ons can't restyle the browser window itself,
 - **Auto-archive.** Tabs you haven't looked at for 12 hours (or 1 h / 6 h / 1 day / 7 days) are closed and kept in an archive
   for 30 days. Only time with Firefox open counts, and only since you last visited the tab's workspace. Find them in Spotlight (`a:`); opening one brings it back in its workspace. Pinned, playing, active and split-view
   tabs are never archived. Turn it off or browse the archive in *Settings → Tabs*.
-- **Bookmarks.** A tree of every bookmark with a filter, kept up to date as bookmarks change.
+- **Bookmarks.** A tree of every bookmark with its site's icon and a filter, kept up to date as bookmarks change. Right-click
+  (or Shift+F10) to open, edit, copy, add or delete bookmarks and folders; a deleted bookmark can be brought back with *Undo*.
 - **Theme.** A compact top bar, a centred URL pill, a floating glass tab strip at the bottom with native Firefox tab groups, and light and dark modes.
   Opt-in compact mode hides the top bar until you hover over it. Right-click menus are glass cards trimmed to what you use,
   and Firefox's split view shows two page cards side by side.
@@ -140,13 +141,15 @@ Set the pref to `false` for the opaque frame. Linux keeps the opaque frame. In f
 UltraFox collects nothing and has no server:
 - **Notes and settings** stay in the extension's local storage. ⚠️ Uninstalling the extension deletes your notes, so use *Settings → Export* or *Download full backup*.
 - **Calendar feeds** are fetched straight from the URL you add. Permission is requested for that host only, when you add the feed.
+- **Bookmark icons** are asked of each bookmarked site itself (`/favicon.ico`, no referrer), or taken from the icon an open tab
+  showed for that site, which is remembered locally for up to 500 sites (never from private windows). No favicon service is used.
 - **Containers and cookies.** UltraFox creates and names containers for your workspaces. It reads cookies only when you choose
   to copy one workspace's logins into a new one; Firefox asks for access to all sites first, and the cookies never leave the browser.
 
 ## Develop
 
 ```sh
-npm test         # unit tests: ICS/recurrence, markdown, wikilinks, fuzzy ranking, zip, URL safety
+npm test         # unit tests: ICS/recurrence, markdown, wikilinks, fuzzy ranking, zip, URL safety, bookmark icons
 npm run lint     # web-ext lint
 npm run build    # web-ext-artifacts/ultrafox-<version>.zip
 ```
