@@ -184,6 +184,8 @@ async function open(i, newTab) {
   const item = visualOrder()[i];
   if (!item) return;
   if (item.kind === 'action' && item.id.startsWith('capture-')) return capture(item);
+  // Copying logins reads cookies of every site: asked here, while the keypress or click still counts as the user's.
+  if (item.needsHosts && !(await browser.permissions.request({ origins: ['https://*/*', 'http://*/*'] }).catch(() => false))) return;
   await browser.runtime.sendMessage({ type: 'open', item, newTab, originTabId: ORIGIN_TAB ?? undefined });
   close();
 }

@@ -224,8 +224,28 @@ async function renderWorkspaces() {
   const { list, active } = await browser.runtime.sendMessage({ type: 'ws:list' });
   $('ws-list').replaceChildren(...list.map((w) => {
     const li = document.createElement('li');
-    li.textContent = `${w.icon ? w.icon + ' ' : ''}${w.name} · ${w.tabs}`;
+    const dot = document.createElement('span');
+    dot.className = w.container ? 'dot' : 'dot none';
+    if (w.container) dot.style.background = w.container.colorCode;
+    dot.title = w.container ? `Logins: container “${w.container.name}”` : 'Firefox’s logins (no container)';
+    li.append(dot, `${w.icon ? w.icon + ' ' : ''}${w.name} · ${w.tabs}`);
     if (w.id === active) li.className = 'active';
+    return li;
+  }));
+  // Workspaces without a container of their own (e.g. made before workspaces had their own logins).
+  $('ws-logins').replaceChildren(...list.filter((w) => !w.container).map((w) => {
+    const li = document.createElement('li');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = 'Give this workspace its own logins';
+    btn.addEventListener('click', async () => {
+      const { reopen, pinned } = await browser.runtime.sendMessage({ type: 'ws:container-preview', id: w.id, choice: 'own' });
+      const text = `Reopens ${reopen} tab${reopen === 1 ? '' : 's'} of ${w.name} in its own new container — you’ll be signed out on those sites.`
+        + (pinned ? ' Pinned tabs are shared by all workspaces and stay as they are.' : '');
+      if (reopen && !confirm(text)) return;
+      await browser.runtime.sendMessage({ type: 'ws:set-container', id: w.id, choice: 'own' });
+    });
+    li.append(`${w.icon ? w.icon + ' ' : ''}${w.name} uses Firefox’s logins`, btn);
     return li;
   }));
 }

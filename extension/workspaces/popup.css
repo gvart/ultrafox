@@ -3,7 +3,7 @@
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  width: 290px;
+  width: 320px;
   padding: 10px;
   font: 13px/1.4 var(--uf-font);
   color: var(--uf-text);
@@ -45,12 +45,35 @@ input {
 .tool:last-child:hover:not(:disabled) { color: var(--uf-danger); background: color-mix(in srgb, var(--uf-danger) 12%, transparent); }
 .tool:disabled { opacity: .35; }
 
+.create { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
 .new {
-  width: 100%; margin-top: 8px; padding: 7px 8px; display: flex; gap: 10px; align-items: center;
+  flex: 1; min-width: 0; padding: 7px 8px; display: flex; gap: 10px; align-items: center; white-space: nowrap;
   border: 1px dashed var(--uf-hairline); border-radius: 9px; background: none; color: var(--uf-text-dim);
 }
+.create select.logins { height: 32px; max-width: 130px; }
 .new span { width: 22px; text-align: center; font-size: 16px; line-height: 1; }
 .new:hover { color: var(--uf-text); background: var(--uf-chip); }
 footer { margin-top: 8px; padding: 6px 6px 0; border-top: 1px solid var(--uf-hairline); font-size: 11.5px; color: var(--uf-text-dim); }
 footer kbd { min-width: 0; }
+/* Logins: the container's colour as a dot (an empty ring = Firefox's own logins) */
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px color-mix(in srgb, var(--uf-text) 18%, transparent); }
+.dot.none { background: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--uf-text) 30%, transparent); }
+.edit-item { padding: 2px 0 6px; border-bottom: 1px solid var(--uf-hairline); }
+.edit-item:last-child { border-bottom: 0; }
+#list > li { min-width: 0; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 0 2px 0 15px; }
+select.logins {
+  font: 12px var(--uf-font); color: inherit; height: 26px; min-width: 0; max-width: 170px; padding: 0 6px;
+  border: 1px solid var(--uf-hairline); border-radius: 7px; background: var(--uf-glass);
+}
+.link.small { font-size: 12px; font-weight: 500; white-space: nowrap; }
+.confirm { margin: 6px 2px 2px; padding: 8px 10px; border-radius: 9px; background: var(--uf-chip); border: 1px solid var(--uf-hairline); font-size: 12px; }
+.confirm p { margin: 0 0 6px; }
+.confirm select.logins { max-width: 100%; }
+.confirm .check { display: flex; align-items: center; gap: 4px; margin: 4px 0; }
+.confirm .actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
+.btn { font: 12px var(--uf-font); padding: 4px 10px; border-radius: 7px; border: 1px solid var(--uf-hairline); background: var(--uf-glass); }
+.btn:hover { background: var(--uf-chip); }
+.btn.primary { background: var(--uf-accent-strong); border-color: transparent; color: #fff; font-weight: 600; }
+.note { margin: 6px 2px 0; font-size: 11.5px; color: var(--uf-text-dim); }
 :focus-visible { outline: 2px solid var(--uf-accent-strong); outline-offset: 1px; }

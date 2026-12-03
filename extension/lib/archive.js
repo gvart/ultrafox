@@ -1,11 +1,12 @@
 // Auto-archive: tabs left idle (not active) for a while are recorded, then closed. Kept 30 days.
-//   storage.local `archive` → [{ id, url, title, favIconUrl, workspace, groupTitle, archivedAt }], newest first
+//   storage.local `archive` → [{ id, url, title, favIconUrl, workspace, groupTitle, cookieStoreId, archivedAt }], newest first
 //   storage.session `startedAt` → when this browser session began (survives event-page restarts, not browser restarts)
 // Idle time only counts while Firefox runs and since the tab's workspace was last visited:
 //   idle = now − max(tab.lastAccessed, startedAt, workspaces.lastActive[tab's workspace])
 // Pure helpers take `now`, so the clock can be faked in tests.
 import { getSettings } from './store.js';
 import * as ws from './workspaces.js';
+import { DEFAULT_STORE, restoreStore } from './containers.js';
 
 const KEY = 'archive';
 export const KEEP_MS = 30 * 864e5;
@@ -40,6 +41,7 @@ export function makeRecord(tab, { now, workspace = null, groupTitle = '' }) {
     favIconUrl: /^https?:/i.test(icon) || (icon.startsWith('data:image/') && icon.length < 8000) ? icon : '',
     workspace,
     groupTitle,
+    cookieStoreId: tab.cookieStoreId || DEFAULT_STORE,
     archivedAt: now,
   };
 }
@@ -102,7 +104,11 @@ export const restoreArchived = (id) => serial(async () => {
   const state = await ws.getState();
   const target = state.list.some((w) => w.id === e.workspace) ? e.workspace : state.active;
   if (target !== state.active) await ws.switchTo(target);
-  const tab = await browser.tabs.create({ url: e.url, active: true });
+  // Back in its container (a contained workspace always uses its own; see restoreStore).
+  const containers = await browser.contextualIdentities.query({}).catch(() => []);
+  const wsStore = (await ws.getState()).list.find((w) => w.id === target)?.cookieStoreId;
+  const cookieStoreId = restoreStore(e.cookieStoreId, containers.some((c) => c.cookieStoreId === wsStore) ? wsStore : null, (s) => containers.some((c) => c.cookieStoreId === s));
+  const tab = await browser.tabs.create({ url: e.url, active: true, cookieStoreId });
   if (e.groupTitle && browser.tabGroups) {
     const map = await ws.tabWorkspaces();
     const inWindow = await browser.tabs.query({ windowId: tab.windowId });

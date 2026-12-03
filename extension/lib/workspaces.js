@@ -1,9 +1,12 @@
 // Workspaces (Zen-style): separate sets of tabs; one is active, in every normal window at once.
-//   storage.local `workspaces` → { list: [{ id, name, icon }], active, lastActive: { [id]: time it was last switched to or away from } }
+//   storage.local `workspaces` → { list: [{ id, name, icon, cookieStoreId?, ownContainer? }], active,
+//                                    lastActive: { [id]: time it was last switched to or away from } }
+// A workspace with a `cookieStoreId` keeps its tabs in that Firefox container (own logins; lib/containers.js).
 // Each tab's workspace id lives on the tab itself (sessions.setTabValue 'ws'), so it survives restarts,
 // where tab ids change. The in-memory map is only a cache: the event page can be unloaded at any time.
 // Pinned tabs stay visible in every workspace. Private windows are never touched.
 import { newId } from './store.js';
+import { DEFAULT_STORE, isContained, strayPlan, iconFor, liveStore, getContainer, createContainer, copyCookies } from './containers.js';
 
 const KEY = 'workspaces';
 const TAB_KEY = 'ws';
@@ -69,6 +72,13 @@ let cache = null; // Map tabId → workspace id
 const gone = new Set();
 /** Tabs that still exist for the tabs API. */
 export const liveTabs = (tabs) => tabs.filter((t) => !gone.has(t.id));
+// Reopening tabs in their workspace's container (lib/containers.js):
+const forced = new Set(); // tabs this module opened: createIn assigns them, their onCreated must not guess
+const ownCreates = new Set(); // tabs.create calls in flight; onCreated waits for them so `forced` is filled first
+const reopening = new Set(); // tab ids being replaced, so a second event can't reopen them twice
+const creating = new Map(); // tab id → its onTabCreated still running
+const fresh = new Set(); // new tabs still on about:blank: their first real URL decides (⌘T and external links look alike until then)
+const homeUrl = () => browser.runtime.getURL('home/home.html');
 let queue = Promise.resolve();
 /** Run state-changing work one at a time, so ⌥1 ⌥2 pressed quickly can't interleave. */
 function serial(fn) {
@@ -103,9 +113,60 @@ async function assign(tabId, ws) {
   cache?.set(tabId, ws);
 }
 
+/** Open a tab through tabs.create and put it in workspace `ws` before its own onCreated can guess one. */
+async function createIn(ws, props) {
+  const p = browser.tabs.create(props).then((t) => { forced.add(t.id); return t; });
+  ownCreates.add(p);
+  try {
+    const t = await p;
+    await assign(t.id, ws);
+    return t;
+  } finally { ownCreates.delete(p); }
+}
+
+/**
+ * Replace `tab` by the same page in container `store`, in the same place (index, tab group, visibility), then close it.
+ * Tabs that aren't the one being looked at come back unloaded (discarded), so reopening a workspace doesn't load every tab.
+ */
+async function reopenIn(tab, ws, store, url) {
+  if (reopening.has(tab.id)) return null;
+  reopening.add(tab.id);
+  try {
+    const { active } = await getState();
+    const props = { windowId: tab.windowId, index: tab.index, cookieStoreId: store, active: !!tab.active && ws === active };
+    if (tab.pinned) props.pinned = true;
+    if (url) {
+      props.url = url;
+      if (!props.active && !tab.pinned) Object.assign(props, { discarded: true, title: tab.title || url });
+    }
+    const t = await createIn(ws, props);
+    if (tab.groupId != null && tab.groupId !== -1) await browser.tabs.group({ groupId: tab.groupId, tabIds: [t.id] }).catch(() => {});
+    if (ws !== active && !tab.pinned) await browser.tabs.hide([t.id]).catch(() => {});
+    await browser.tabs.remove(tab.id).catch(() => {});
+    return t;
+  } catch { return null; } finally { reopening.delete(tab.id); }
+}
+
+/** Reopen the tab in its workspace's container if it isn't in it (and is a page that can move). Returns the new tab. */
+async function fixContainer(tab, ws) {
+  const w = (await getState()).list.find((x) => x.id === ws);
+  if (!isContained(w)) return null;
+  const store = await liveStore(w);
+  const plan = store && strayPlan(tab, store, homeUrl());
+  return plan ? reopenIn(tab, ws, store, plan.url) : null;
+}
+
 /** New tabs join the active workspace; tabs opened from a tab inherit its workspace; restored tabs keep theirs. */
-export async function onTabCreated(tab) {
-  if (tab.incognito) return;
+export function onTabCreated(tab) {
+  if (tab.incognito) return undefined;
+  // Its first URL can arrive while this is still working out the workspace: onTabUpdated waits for it.
+  const run = tabCreated(tab).finally(() => creating.delete(tab.id));
+  creating.set(tab.id, run);
+  return run;
+}
+async function tabCreated(tab) {
+  if (ownCreates.size) await Promise.allSettled([...ownCreates]);
+  if (forced.delete(tab.id)) return; // opened by createIn, which assigns it
   const { list, active } = await getState();
   const known = (id) => list.some((w) => w.id === id);
   // Undo-close and session restore put the saved value back before this runs.
@@ -113,10 +174,25 @@ export async function onTabCreated(tab) {
   if (!known(ws) && tab.openerTabId != null) ws = (await tabWorkspaces()).get(tab.openerTabId);
   if (!known(ws)) ws = active;
   await assign(tab.id, ws).catch(() => {});
+  // A contained workspace keeps its tabs in its container. A tab opened from one of its tabs already is (Firefox passes the
+  // container on); ⌘T, + and links from other apps aren't. Those start as about:blank, so their first URL decides.
+  if (!isContained(list.find((w) => w.id === ws))) return;
+  if (!tab.url || tab.url === 'about:blank') fresh.add(tab.id);
+  else await fixContainer(tab, ws);
+}
+
+/** A fresh tab's first URL: reopen it in its workspace's container with that URL. Later navigations are left alone. */
+export async function onTabUpdated(tabId, change, tab) {
+  if (!change.url || change.url === 'about:blank') return;
+  await creating.get(tabId);
+  if (!fresh.delete(tabId)) return;
+  const ws = (await tabWorkspaces()).get(tabId);
+  if (ws) await fixContainer(tab, ws);
 }
 
 export function onTabRemoved(tabId) {
   cache?.delete(tabId);
+  fresh.delete(tabId);
   gone.add(tabId);
 }
 
@@ -139,6 +215,12 @@ async function eachTab(fn, ids) {
   await fn(ids).catch(() => Promise.all(ids.map((tabId) => fn([tabId]).catch(() => gone.add(tabId)))));
 }
 
+/** `{ cookieStoreId }` for a new tab in workspace `id`, or nothing when it has no (living) container. */
+async function storeProp(id) {
+  const store = await liveStore((await getState()).list.find((w) => w.id === id));
+  return store ? { cookieStoreId: store } : {};
+}
+
 /** Show the active workspace's tabs and hide the rest, in every normal window. */
 async function applyActive(id, preferTabId) {
   const map = await tabWorkspaces();
@@ -149,7 +231,7 @@ async function applyActive(id, preferTabId) {
     await eachTab((ids) => browser.tabs.show(ids), plan.show);
     // Hidden tabs can't be active: activate first, then hide.
     const activated = plan.activate != null && await browser.tabs.update(plan.activate, { active: true }).then(() => true, () => false);
-    if (!activated) { const t = await browser.tabs.create({ windowId: win.id, active: true }); await assign(t.id, id); }
+    if (!activated) await createIn(id, { windowId: win.id, active: true, ...(await storeProp(id)) });
     await eachTab((ids) => browser.tabs.hide(ids), plan.hide);
   }
   await updateButton();
@@ -180,8 +262,7 @@ export async function onWindowRemoved() {
   if (!closed) return;
   await serial(async () => {
     const { active } = await getState();
-    const t = await browser.tabs.create({ windowId: restored.id, active: true });
-    await assign(t.id, active);
+    await createIn(active, { windowId: restored.id, active: true, ...(await storeProp(active)) });
     await browser.tabs.remove(closed.id);
     await applyActive(active);
   });
@@ -202,18 +283,112 @@ export async function switchToIndex(i) {
   if (list[i]) await switchTo(list[i].id);
 }
 
+const allContainers = () => browser.contextualIdentities?.query({}).catch(() => []) ?? Promise.resolve([]);
+
+/** Workspaces with tab counts and their container (`container`: null when none), plus every container for pickers. */
 export async function listWorkspaces() {
-  const [state, map] = await Promise.all([getState(), tabWorkspaces()]);
+  const [state, map, containers] = await Promise.all([getState(), tabWorkspaces(), allContainers()]);
   const tabs = liveTabs(await browser.tabs.query({ pinned: false }));
   const count = (id) => tabs.filter((t) => !t.incognito && (map.get(t.id) ?? state.active) === id).length;
-  return { active: state.active, list: state.list.map((w) => ({ ...w, tabs: count(w.id) })) };
+  const info = (w) => {
+    const c = isContained(w) && containers.find((x) => x.cookieStoreId === w.cookieStoreId);
+    return c ? { cookieStoreId: c.cookieStoreId, name: c.name, color: c.color, colorCode: c.colorCode, own: !!w.ownContainer } : null;
+  };
+  return {
+    active: state.active,
+    list: state.list.map((w) => ({ ...w, tabs: count(w.id), container: info(w) })),
+    containers: containers.map(({ cookieStoreId, name, colorCode }) => ({ cookieStoreId, name, colorCode })),
+  };
 }
 
-export const createWorkspace = ({ name, icon } = {}) => serial(async () => {
+/** Colours of the containers UltraFox made, so a new one gets a different colour. */
+async function usedColors(list) {
+  const own = new Set(list.filter((w) => w.ownContainer).map((w) => w.cookieStoreId));
+  return (await allContainers()).filter((c) => own.has(c.cookieStoreId)).map((c) => c.color);
+}
+
+/** A new container of its own for workspace `w` (nothing if Firefox refuses: the workspace then has none). */
+async function ownContainerFor(w, list) {
+  const store = await createContainer(w, await usedColors(list));
+  return store ? { cookieStoreId: store, ownContainer: true } : {};
+}
+
+/**
+ * Create a workspace. How its logins start (`logins`):
+ *   'fresh' (default) — its own new, empty container;
+ *   'share' — the same container as workspace `from` (none, if that one has none): signing in or out applies to both;
+ *   'copy'  — its own new container with a one-time copy of `from`'s cookies (needs the optional host permissions).
+ */
+export const createWorkspace = ({ name, icon, logins = 'fresh', from } = {}) => serial(async () => {
   const s = await getState();
-  const w = { id: newId(), name: name?.trim() || nextName(s.list), icon: icon?.trim() || '' };
+  const w = { id: newId(), name: name?.trim().slice(0, 40) || nextName(s.list), icon: icon?.trim().slice(0, 8) || '' };
+  const src = s.list.find((x) => x.id === from);
+  if (logins === 'share') {
+    const store = src && await liveStore(src);
+    if (store) w.cookieStoreId = store;
+  } else {
+    Object.assign(w, await ownContainerFor(w, s.list));
+    if (logins === 'copy' && w.cookieStoreId) await copyCookies((src && await liveStore(src)) || DEFAULT_STORE, w.cookieStoreId);
+  }
   await saveState({ ...s, list: [...s.list, w] });
   return w;
+});
+
+/** A new, empty workspace named after `id` ("Work copy"); its logins start as `logins` says, relative to `id`. */
+export async function duplicateWorkspace(id, logins = 'fresh') {
+  const src = (await getState()).list.find((w) => w.id === id);
+  if (!src) return null;
+  return createWorkspace({ name: `${src.name} copy`, icon: src.icon, logins, from: id });
+}
+
+/** Tabs of workspace `id` that moving it to container `store` would reopen ('new': a container that doesn't exist yet). */
+async function tabsToReopen(id, store) {
+  const map = await tabWorkspaces();
+  return liveTabs(await browser.tabs.query({})).filter((t) => map.get(t.id) === id && strayPlan(t, store, homeUrl()));
+}
+
+/** Reopen every tab of workspace `id` that isn't in its container. */
+async function rehomeWorkspace(id) {
+  const store = await liveStore((await getState()).list.find((x) => x.id === id));
+  if (!store) return;
+  for (const t of await tabsToReopen(id, store)) await reopenIn(t, id, store, strayPlan(t, store, homeUrl()).url);
+}
+
+/**
+ * What setting workspace `id`'s logins to `choice` would do: how many of its tabs reopen, signed out, in the new
+ * container. `choice`: 'own' (a new container of its own), 'none' (Firefox's default logins), or a container id.
+ */
+export async function containerPreview(id, choice) {
+  if (choice === 'none' || choice === DEFAULT_STORE) return { reopen: 0, pinned: 0 };
+  const pinned = (await browser.tabs.query({ pinned: true })).filter((t) => !t.incognito).length; // never reopened
+  return { reopen: (await tabsToReopen(id, choice === 'own' ? 'new' : choice)).length, pinned };
+}
+
+/** Set workspace `id`'s logins (see containerPreview); its tabs that aren't in the new container reopen in it. */
+export const setContainer = (id, choice) => serial(async () => {
+  const s = await getState();
+  const w = s.list.find((x) => x.id === id);
+  if (!w) return false;
+  let patch;
+  if (choice === 'own') patch = await ownContainerFor(w, s.list);
+  else if (choice === 'none' || choice === DEFAULT_STORE) patch = {};
+  else if (await getContainer(choice)) patch = { cookieStoreId: choice };
+  else return false;
+  const { cookieStoreId, ownContainer, ...rest } = w;
+  await saveState({ ...s, list: s.list.map((x) => (x.id === id ? { ...rest, ...patch } : x)) });
+  await rehomeWorkspace(id);
+  return true;
+});
+
+/** A container was deleted (e.g. in Firefox's settings): workspaces that used it go back to no container. */
+export const onContainerRemoved = ({ contextualIdentity: c }) => serial(async () => {
+  const s = await getState();
+  if (!s.list.some((w) => w.cookieStoreId === c.cookieStoreId)) return;
+  await saveState({ ...s, list: s.list.map((w) => {
+    if (w.cookieStoreId !== c.cookieStoreId) return w;
+    const { cookieStoreId, ownContainer, ...rest } = w;
+    return rest;
+  }) });
 });
 
 export const updateWorkspace = (id, { name, icon }) => serial(async () => {
@@ -224,6 +399,11 @@ export const updateWorkspace = (id, { name, icon }) => serial(async () => {
     ...(typeof icon === 'string' ? { icon: icon.trim().slice(0, 8) } : {}),
   }));
   await saveState({ ...s, list });
+  // A container UltraFox made for this workspace keeps its name (and icon) in step.
+  const w = list.find((x) => x.id === id);
+  if (w?.ownContainer && isContained(w)) {
+    await browser.contextualIdentities.update(w.cookieStoreId, { name: w.name, icon: iconFor(w.icon) }).catch(() => {});
+  }
   await updateButton();
 });
 
@@ -232,16 +412,49 @@ export const moveWorkspace = (id, delta) => serial(async () => {
   await saveState({ ...s, list: moveInList(s.list, id, delta) });
 });
 
-/** Delete a workspace. Its tabs move to the previous workspace — tabs are never closed. */
-export const deleteWorkspace = (id) => serial(async () => {
+/** Its own container, if deleting workspace `id` may delete it too (UltraFox made it and no other workspace uses it). */
+function droppableContainer(list, id) {
+  const w = list.find((x) => x.id === id);
+  return w?.ownContainer && isContained(w) && !list.some((x) => x.id !== id && x.cookieStoreId === w.cookieStoreId) ? w.cookieStoreId : null;
+}
+
+/** What deleting workspace `id` would do: where its tabs go, how many reopen there, and whether to ask about its container. */
+export async function deletePreview(id) {
+  const s = await getState();
+  const to = s.list.find((w) => w.id === fallbackWorkspace(s.list, id));
+  if (!to) return null;
+  const store = await liveStore(to);
+  const container = droppableContainer(s.list, id);
+  return {
+    to: wsLabel(to),
+    reopen: store ? (await tabsToReopen(id, store)).length : 0,
+    container: !!(container && await getContainer(container)),
+  };
+}
+
+/**
+ * Delete a workspace. Its tabs move to the previous workspace and are never closed (in a contained one they reopen in its
+ * container). With `dropContainer`, its own container goes too, with its cookies; tabs still in it reopen without it first.
+ */
+export const deleteWorkspace = (id, { dropContainer = false } = {}) => serial(async () => {
   const s = await getState();
   const to = fallbackWorkspace(s.list, id);
   if (!to) return false; // the last workspace can't go
+  const doomed = dropContainer ? droppableContainer(s.list, id) : null;
   const map = await tabWorkspaces();
   for (const [tabId, ws] of [...map]) if (ws === id) await assign(tabId, to).catch(() => {});
   const next = { ...withActive(s, s.active === id ? to : s.active), list: s.list.filter((w) => w.id !== id) };
   delete next.lastActive[id];
   await saveState(next);
+  await rehomeWorkspace(to);
+  if (doomed) {
+    for (const t of liveTabs(await browser.tabs.query({ cookieStoreId: doomed }))) {
+      const ws = map.get(t.id) === id ? to : (map.get(t.id) ?? next.active);
+      const plan = strayPlan({ ...t, pinned: false }, 'new', homeUrl());
+      if (plan) await reopenIn(t, ws, (await liveStore(next.list.find((w) => w.id === ws))) || DEFAULT_STORE, plan.url);
+    }
+    await browser.contextualIdentities.remove(doomed).catch(() => {});
+  }
   await applyActive(next.active);
   return true;
 });
@@ -254,7 +467,9 @@ export const moveTab = (tabId, wsId) => serial(async () => {
   if (tab.groupId != null && tab.groupId !== -1) await browser.tabs.ungroup(tabId);
   await assign(tabId, wsId);
   await saveState(withActive(s, wsId));
-  await applyActive(wsId, tabId);
+  // In a contained workspace it reopens in that container, at the same URL.
+  const moved = await fixContainer({ ...tab, groupId: -1 }, wsId);
+  await applyActive(wsId, moved?.id ?? tabId);
 });
 
 // ── tab-strip button: the active workspace's emoji as the icon, its name as the title ──

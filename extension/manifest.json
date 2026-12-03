@@ -37,7 +37,9 @@
     "search",
     "menus",
     "tabHide",
-    "sessions"
+    "sessions",
+    "contextualIdentities",
+    "cookies"
   ],
   "optional_host_permissions": [
     "https://*/*",
