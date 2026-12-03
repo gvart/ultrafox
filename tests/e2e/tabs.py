@@ -21,7 +21,7 @@ checks = {}
 def check(name, ok, detail=''):
     checks[name] = ok
     print(('PASS ' if ok else 'FAIL ') + name + (f'  ({detail})' if not ok and detail != '' else ''))
-    if not ok: print('     tabs:', tab_dump())
+    if not ok: print('     tabs:', tab_dump()); m.ctx('chrome'); print("     recent events:", m.js("return window.ufLog && [...ufLog.filter(e => e[1] == \"endRemoveTab\"), ...ufLog.slice(-12)]"))
 def tab_dump():
     """Every tab with its workspace, container and visibility, to tell a stale snapshot from a tab in the wrong place."""
     try:
@@ -57,12 +57,12 @@ def ext_page():
     return base
 def bx(code):
     m.ctx('content')
-    try: here = m.js("return location.href")
+    try: here = m.js("return location.href") or ''  # nothing while a page is being replaced
     except RuntimeError: here = ''  # e.g. a closed Spotlight frame
     if not here.endswith('options/options.html'):
         for h in handles():
             m.cmd("WebDriver:SwitchToWindow", {"handle": h, "focus": False})
-            if m.js("return location.href").endswith('options/options.html'): break
+            if (m.js("return location.href") or '').endswith('options/options.html'): break
     return m.js("const done=arguments[arguments.length-1];(async()=>{" + code + "})().then(done,e=>done('ERR '+e))", async_=True)
 def visible():
     m.ctx('chrome')
@@ -115,6 +115,16 @@ def stop_background():
 pre = visible()
 check('tabs open before the install join Home', bx("return (await browser.runtime.sendMessage({type:'ws:list'})).list.map(w=>w.name+':'+w.tabs).join()") == f'Home:{len(pre)}', pre)
 zombie_sheet(True)
+# Only once the sheet applies does a closing tab stay stuck: before that, its max-width transition still ends the close.
+until(lambda: m.js("return gBrowser.visibleTabs.every(t => getComputedStyle(t).maxWidth == '200px')"), bool)
+# What happened lately, printed with a FAIL: tabs closing, finishing their close, shown and hidden.
+m.js("""window.ufLog = [];
+const log = (...e) => { ufLog.push([Math.round(performance.now()), ...e]); ufLog.splice(0, ufLog.length - 40); };
+const name = t => t.linkedBrowser?.currentURI.spec.replace(/^.*\\?/, '?');
+for (const e of ['TabClose', 'TabHide', 'TabShow']) gBrowser.tabContainer.addEventListener(e, ev => log(e, name(ev.target)));
+gBrowser.tabContainer.addEventListener('transitionend', ev => { const t = ev.target.closest?.('tab');
+  if (t?.closing) log('transitionend', ev.propertyName, name(t), ev.target.localName + '.' + ev.target.className); }, true);
+const end = gBrowser._endRemoveTab; gBrowser._endRemoveTab = function (t) { log('endRemoveTab', name(t), new Error().stack.split('\\n').slice(1, 6).join(' < ')); return end.apply(this, arguments); };""")
 m.ctx('chrome'); m.js("gBrowser.selectedTab = gBrowser.visibleTabs.find(t => t.linkedBrowser.currentURI.spec.endsWith('?pre5'))")
 m.keys('', 'w'); until(zombies, lambda n: n == 1)  # ⌘W (the user closes a tab)
 pre = visible()
@@ -154,6 +164,18 @@ check('…and ⌥1 back', visible() == pre, visible())
 zombie_sheet(False)
 # Finish those closes by hand: an add-on reload (below) would give them fresh, valid ids.
 m.ctx('chrome'); m.js("for (const t of gBrowser.tabs.filter(t => t.closing)) gBrowser._endRemoveTab(t)")
+# ⌘T in a workspace with its own container opens a throwaway tab and swaps it for one in the container. ⌥1 pressed
+# while that swap is still going on must stick: the swapped-in tab used to be made active, which switched right back.
+alt('2', v)
+m.ctx('chrome'); m.keys('\ue03d', 't'); m.keys('\ue00a', '1')
+SWAP_DONE = """const h = gBrowser.tabs.filter(t => !t.closing && t.linkedBrowser.currentURI.spec.endsWith('home/home.html'));
+  return h.length == 4 && h.every(t => t.getAttribute('usercontextid'))"""  # four in the container, the throwaway one closed
+until(lambda: m.js(SWAP_DONE), bool)
+end = time.time() + 2; stays = True  # a switch back would come right after the swap
+while time.time() < end and stays: stays = visible() == pre; time.sleep(0.1)
+m.ctx('chrome')
+check('⌘T then ⌥1 at once: Home stays shown, the new tab stays in its workspace',
+      stays and m.js(SWAP_DONE) and visible() == pre and m.js(BTN_LABEL) == 'Home', [visible(), m.js(BTN_LABEL)])
 # leave only Home, as the rest of this file expects
 bx("""const {list}=await browser.runtime.sendMessage({type:'ws:list'}); const id=list[1].id;
 const map=(await browser.tabs.query({})).filter(t=>t.url.endsWith('home/home.html')); await browser.tabs.remove(map.map(t=>t.id));
@@ -198,16 +220,16 @@ open_popup()
 def popup_shot(name):
     """Panels aren't in window screenshots: snapshot the popup's own browser."""
     import base64
-    data = m.js("""const done=arguments[arguments.length-1];
+    data = until(lambda: m.js("""const done=arguments[arguments.length-1];
       const b=document.querySelector('.webextension-popup-browser');
       if (!b) return done(null);
       b.browsingContext.currentWindowGlobal.drawSnapshot(null, 2, 'rgb(0,0,0,0)').then(bmp => {
         const c=document.createElementNS('http://www.w3.org/1999/xhtml','canvas'); c.width=bmp.width; c.height=bmp.height;
         c.getContext('2d').drawImage(bmp,0,0); done(c.toDataURL('image/png'));
-      }, e => done(null));""", async_=True)
+      }, e => done(null));""", async_=True), bool, 5)  # the popup paints a moment after it opens
     if data: open(f'{OUT}/{name}.png', 'wb').write(base64.b64decode(data.split(',')[1]))
     return bool(data)
-check('the button opens the workspaces popup', popup_shot('popup'))
+check('the button opens the workspaces popup', popup_shot('popup'), m.js("return [...document.querySelectorAll('panel')].filter(p => p.state != 'closed').map(p => p.id + ':' + p.state)"))
 close_panels()
 
 # survives a mapping rebuild: reload the add-on (its own pinned tab closes with it)
@@ -352,9 +374,9 @@ return r""".replace('arguments[0]', repr(docs.get('id', ''))))
 check('…and back into its tab group', isinstance(st, list) and st[0] is True and st[1] == len(arch) - 2, st)
 
 # settings: Tabs section
-bx("setTimeout(() => location.reload()); return 1")
+bx("window.ufOld = true; setTimeout(() => location.reload()); return 1")
 def ws_list():
-    try: return bx("return document.readyState == 'complete' ? [...document.querySelectorAll('#ws-list li')].map(l=>l.textContent).join(' | ') : ''") or ''
+    try: return bx("return !window.ufOld && document.readyState == 'complete' ? [...document.querySelectorAll('#ws-list li')].map(l=>l.textContent).join(' | ') : ''") or ''
     except (RuntimeError, AttributeError): return ''  # still reloading
 wl = until(ws_list, lambda t: t.startswith('🏠 Home'))
 bx("document.getElementById('archive-box').open = true; document.getElementById('tabs').scrollIntoView({block:'start'}); return 1"); time.sleep(0.5)
