@@ -2,7 +2,13 @@ name: CI
 on:
   push:
   pull_request:
-  workflow_dispatch:  # run by hand (Actions tab) to submit the current version to AMO
+  workflow_dispatch:  # run by hand (Actions tab): submit the current version to AMO, or sign a test build
+    inputs:
+      channel:
+        description: "listed = submit for review on AMO; unlisted = signed test build (.xpi artifact), no review"
+        type: choice
+        options: [listed, unlisted]
+        default: listed
 permissions:
   contents: write  # the Release step creates GitHub releases on v* tags
 jobs:
@@ -67,7 +73,26 @@ jobs:
           if [ -z "$AMO_JWT_ISSUER" ] || [ -z "$AMO_JWT_SECRET" ]; then
             echo "::error::Set the AMO_JWT_ISSUER and AMO_JWT_SECRET repository secrets first."; exit 1
           fi
-          # --approval-timeout 0: upload and return; Mozilla's review happens afterwards.
-          npx web-ext sign --source-dir extension --channel listed \
-            --amo-metadata amo-metadata.json --approval-timeout 0 \
-            --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET"
+          if [ "${{ inputs.channel }}" = "unlisted" ]; then
+            # Test build: version 0.<minor-1>.99.<run> sorts below the next store release, so Firefox
+            # updates from it to the listed version once Mozilla approves that.
+            node -e '
+              const fs = require("fs"), f = "extension/manifest.json", m = JSON.parse(fs.readFileSync(f));
+              const [a, b] = m.version.split(".").map(Number);
+              m.version = b > 0 ? `${a}.${b - 1}.99.${process.env.GITHUB_RUN_NUMBER}` : `${a - 1}.99.99.${process.env.GITHUB_RUN_NUMBER}`;
+              fs.writeFileSync(f, JSON.stringify(m, null, 2) + "\n"); console.log("test build version", m.version);'
+            # Unlisted versions are signed automatically; wait for the signed .xpi.
+            npx web-ext sign --source-dir extension --channel unlisted --approval-timeout 900000 \
+              --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET"
+          else
+            # --approval-timeout 0: upload and return; Mozilla's review happens afterwards.
+            npx web-ext sign --source-dir extension --channel listed \
+              --amo-metadata amo-metadata.json --approval-timeout 0 \
+              --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET"
+          fi
+      - name: Signed test build
+        if: inputs.channel == 'unlisted'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ultrafox-signed-test
+          path: web-ext-artifacts/*.xpi

@@ -151,6 +151,11 @@ Publishing runs in CI. Pushing a `v*` tag builds, creates a GitHub release with 
 addons.mozilla.org as a listed add-on (job `publish-amo`). To submit the current version without a new tag, run the CI
 workflow by hand from the Actions tab.
 
+**Signed test build (no review):** run the CI workflow by hand with *channel = unlisted*. Mozilla signs unlisted
+versions automatically within minutes; the signed `.xpi` is attached to the run as the `ultrafox-signed-test` artifact
+(`gh run download <run-id> -n ultrafox-signed-test`). Drag it onto Firefox to install it permanently. Its version
+(`0.<minor-1>.99.<run>`) sorts below the next store release, so Firefox moves to the store version once it is approved.
+
 One-time setup: create API credentials at <https://addons.mozilla.org/developers/addon/api/key/> and store them as
 repository secrets `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` (`gh secret set AMO_JWT_ISSUER`, then the same for the secret).
 
