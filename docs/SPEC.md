@@ -26,8 +26,10 @@ Each part works without the other. Together they give the full experience.
 - **The glass effect = translucent tints + `backdrop-filter` blur** inside the chrome and pages we own.
   The see-through frame (§2.3) is native window material that automation can't see: Marionette checks only that
   the CSS lets it through. Whether the desktop actually shows is still to be checked by eye.
-- **macOS traffic lights** are drawn by the OS at the top-left. Once tabs leave the
-  top, the nav-bar must reserve ~72 px of left padding. This is checked by hand (screenshot tooling cannot capture the native buttons).
+- **Window buttons** follow Firefox's `.titlebar-buttonbox`: macOS draws the traffic lights where it is laid out and
+  hides them when no box is shown. Once tabs leave the top, the theme shows the nav-bar's own box (start on macOS, end
+  on Windows/Linux). Marionette checks its rect; the native traffic lights themselves are checked by eye (screenshot
+  tooling cannot capture them).
 - **AMO can't ship the theme.** userChrome.css requires the
   `toolkit.legacyUserProfileCustomizations.stylesheets` pref and a file inside the profile.
 
@@ -35,7 +37,7 @@ Each part works without the other. Together they give the full experience.
 
 ### 2.1 Layout (top → bottom)
 1. **Nav-bar** (single compact row): back/forward/reload, centered URL bar, extensions button, menu button.
-   Left padding for the traffic lights.
+   Window buttons: traffic lights at the start on macOS, minimise/maximise/close at the end on Windows/Linux; none in fullscreen.
 2. **Page**.
 3. **Tab strip** (fixed, glass, ~40 px): pinned tabs → tabs and groups → "+" button.
 
