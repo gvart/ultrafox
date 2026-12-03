@@ -24,8 +24,8 @@ Each part works without the other. Together they give the full experience.
   on `#browser` moves the strip below the page. Native tab groups (`browser.tabs.groups.enabled`)
   render correctly there (prototype screenshot, Marionette).
 - **The glass effect = translucent tints + `backdrop-filter` blur** inside the chrome and pages we own.
-  The frame is also see-through to the desktop where the OS supports it (§2.3); that is native window material,
-  which Marionette screenshots can't show, so it is checked by eye.
+  The see-through frame (§2.3) is native window material that automation can't see: Marionette checks only that
+  the CSS lets it through. Whether the desktop actually shows is still to be checked by eye.
 - **macOS traffic lights** are drawn by the OS at the top-left. Once tabs leave the
   top, the nav-bar must reserve ~72 px of left padding. This is checked by hand (screenshot tooling cannot capture the native buttons).
 - **AMO can't ship the theme.** userChrome.css requires the

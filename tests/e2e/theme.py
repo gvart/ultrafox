@@ -61,6 +61,7 @@ m.ctx('chrome'); g = m.js(GEOM)
 check('video fullscreen: the page fills the whole screen', g['stack'] == [0, 0] + g['win'], g)
 check('video fullscreen: no corners, shadow, tab strip or toolbar',
       g['radius'] == '0px' and g['shadow'] == 'none' and not g['tabs'][2] and not g['toolbox'][3], g)
+check('video fullscreen: black behind the page', g['bg'] == 'rgb(0, 0, 0)' and m.js("return getComputedStyle(document.documentElement).backgroundColor") == 'rgb(0, 0, 0)', g)
 m.shot(f'{OUT}/fullscreen-video.png')
 m.ctx('content'); m.js("document.exitFullscreen()"); time.sleep(2)
 m.ctx('chrome')
@@ -90,6 +91,9 @@ if m.js("return AppConstants.platform") == 'macosx':
     g = m.js(GLASS)
     check('glass: the frame is see-through over native vibrancy, with a tint',
           g['root'] == g['body'] == 'rgba(0, 0, 0, 0) none' and g['glass'] == 'auto -2' and '/ 0.45)' in g['tint'], g)
+    # -moz-default-appearance can't be read back from computed style: check the matched rule kept it.
+    check('glass: the vibrancy layer uses the native titlebar material', m.js(
+        "return InspectorUtils.getMatchingCSSRules(document.body, '::after').some(r => r.cssText.includes('-moz-default-appearance: -moz-window-titlebar'))"))
     m.js("Services.prefs.setBoolPref('widget.macos.titlebar-blend-mode.behind-window', false)"); time.sleep(0.5)
     g = m.js(GLASS)
     check('glass: with the pref off the frame is opaque again', g['glass'] == 'none auto' and g['body'] != 'rgba(0, 0, 0, 0) none', g)
