@@ -209,7 +209,8 @@ A glass dashboard over a wallpaper (gradient presets or the user's own image):
 - **Site icons ("ask each site", `lib/favicons.js`).** Each http(s) bookmark shows its coloured letter at once; over it,
   an `<img loading="lazy" referrerpolicy="no-referrer">` loads, in order: the icon an open tab last showed for that host
   (the background remembers `favIconUrl` from `tabs.onUpdated`, not in private windows, in `storage.local` key `favicons`
-  → `{ [host]: { icon, t } }`, 500 hosts, least recently seen dropped, `data:` icons over 32 KB skipped), then
+  → `{ [host]: { icon, t } }`, at most 500 hosts and ~1 MB, least recently seen dropped, `data:` icons over 4 KB skipped,
+  since the home page reads it on every new tab), then
   `<origin>/favicon.ico`. If neither loads (or it is a 1×1 image), the letter stays; failed icons aren't asked again in the
   same page. No third-party favicon service is used, and nothing is requested for non-http(s) bookmarks.
 

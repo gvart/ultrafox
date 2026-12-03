@@ -3,8 +3,11 @@
 // The pure helpers are unit-tested; rememberTabIcon runs in the background on tabs.onUpdated.
 
 export const FAVICONS_KEY = 'favicons';
+// The home page reads the whole map on every new tab, so it stays small: 16/32 px icons fit in 4 KB, bigger ones fall back
+// to <origin>/favicon.ico (HTTP-cached anyway), and the map as a whole stays under ~1 MB.
 export const MAX_HOSTS = 500;
-export const MAX_DATA_URI = 32 * 1024;
+export const MAX_DATA_URI = 4 * 1024;
+export const MAX_BYTES = 1024 * 1024;
 const DAY = 864e5;
 
 const webUrl = (url) => {
@@ -25,18 +28,23 @@ export function keepableIcon(icon) {
 
 /**
  * The map after a tab on `pageUrl` showed `icon`, or null when nothing needs writing.
- * Seen-again icons only refresh their timestamp once a day; past MAX_HOSTS the least recently seen hosts go.
+ * Seen-again icons only refresh their timestamp once a day; past MAX_HOSTS or MAX_BYTES the least recently seen hosts go
+ * (and icons that are no longer keepable, e.g. data: icons stored under an older, larger limit).
  */
-export function rememberIcon(map, pageUrl, icon, now, max = MAX_HOSTS) {
+export function rememberIcon(map, pageUrl, icon, now, max = MAX_HOSTS, maxBytes = MAX_BYTES) {
   const host = iconHost(pageUrl);
   if (!host || !keepableIcon(icon)) return null;
   const cur = map?.[host];
   if (cur?.icon === icon && now - cur.t < DAY) return null;
   const next = { ...map, [host]: { icon, t: now } };
+  const size = (h) => h.length + next[h].icon.length;
+  for (const h of Object.keys(next)) if (!keepableIcon(next[h]?.icon)) delete next[h];
   const hosts = Object.keys(next);
-  if (hosts.length > max) {
-    hosts.sort((a, b) => next[a].t - next[b].t);
-    for (const h of hosts.slice(0, hosts.length - max)) delete next[h];
+  let bytes = hosts.reduce((n, h) => n + size(h), 0);
+  hosts.sort((a, b) => next[a].t - next[b].t); // least recently seen first
+  for (let i = 0, left = hosts.length; i < hosts.length && (left > max || bytes > maxBytes); i++, left--) {
+    bytes -= size(hosts[i]);
+    delete next[hosts[i]];
   }
   return next;
 }
