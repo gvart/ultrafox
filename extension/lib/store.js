@@ -1,5 +1,6 @@
 // Storage layer over browser.storage.local. Keys:
 //   note:<id>  → { id, title, body, created, updated }
+//   noteIndex  → [id] of every note, so listing notes doesn't read the whole area (site icons, archive, feeds…)
 //   settings   → see DEFAULT_SETTINGS
 //   feed:<id>  → { events (parsed ICS), fetchedAt, error }
 //   workspaces → see lib/workspaces.js · archive → see lib/archive.js
@@ -18,6 +19,7 @@ export const DEFAULT_SETTINGS = {
 };
 
 const NOTE_PREFIX = 'note:';
+export const NOTE_INDEX = 'noteIndex'; // not 'note:…': everything treats that prefix as a note
 const store = () => browser.storage.local;
 
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -33,11 +35,37 @@ export async function saveSettings(patch) {
 }
 
 export async function listNotes() {
-  const all = await store().get(null);
-  return Object.entries(all)
-    .filter(([k]) => k.startsWith(NOTE_PREFIX))
-    .map(([, v]) => v)
-    .sort((a, b) => b.updated - a.updated);
+  const { [NOTE_INDEX]: ids } = await store().get(NOTE_INDEX);
+  let notes;
+  if (Array.isArray(ids)) {
+    notes = Object.values(await store().get(ids.map((id) => NOTE_PREFIX + id))); // ids without a note just drop out
+  } else {
+    // No index yet (first run after an update): scan once and write it.
+    notes = Object.entries(await store().get(null)).filter(([k]) => k.startsWith(NOTE_PREFIX)).map(([, v]) => v);
+    await store().set({ [NOTE_INDEX]: notes.map((n) => n.id) });
+  }
+  return notes.sort((a, b) => b.updated - a.updated);
+}
+
+/**
+ * Keep the index in step with note keys written or removed without it (backup restore, two pages saving at once).
+ * Called by the background for every storage change; runs one at a time.
+ */
+let indexQueue = Promise.resolve();
+export function syncNoteIndex(changes) {
+  const added = [], removed = [];
+  for (const [k, c] of Object.entries(changes)) {
+    if (k.startsWith(NOTE_PREFIX)) ('newValue' in c ? added : removed).push(k.slice(NOTE_PREFIX.length));
+  }
+  if (!added.length && !removed.length) return indexQueue;
+  return (indexQueue = indexQueue.then(async () => {
+    const { [NOTE_INDEX]: ids } = await store().get(NOTE_INDEX);
+    if (!Array.isArray(ids)) return; // built by the next listNotes()
+    const next = new Set(ids);
+    for (const id of added) next.add(id);
+    for (const id of removed) next.delete(id);
+    if (next.size !== ids.length || added.some((id) => !ids.includes(id))) await store().set({ [NOTE_INDEX]: [...next] });
+  }).catch(() => {}));
 }
 
 export async function getNote(id) {
@@ -49,7 +77,7 @@ export async function createNote(title = 'Untitled', body = '') {
   const notes = await listNotes();
   const now = Date.now();
   const note = { id: newId(), title: uniqueTitle(title, notes.map((n) => n.title)), body, created: now, updated: now };
-  await store().set({ [NOTE_PREFIX + note.id]: note });
+  await store().set({ [NOTE_PREFIX + note.id]: note, [NOTE_INDEX]: [...notes.map((n) => n.id), note.id] });
   return note;
 }
 
@@ -63,6 +91,7 @@ export async function saveNote(note) {
   }
   const saved = { ...prev, ...note, title, updated: Date.now() };
   const writes = { [NOTE_PREFIX + saved.id]: saved };
+  if (!notes.some((n) => n.id === saved.id)) writes[NOTE_INDEX] = [...notes.map((n) => n.id), saved.id];
   if (prev && prev.title !== title) {
     for (const n of notes) {
       if (n.id === saved.id) continue;
@@ -75,12 +104,15 @@ export async function saveNote(note) {
 }
 
 export async function deleteNote(id) {
+  const ids = (await listNotes()).map((n) => n.id).filter((x) => x !== id);
   await store().remove(NOTE_PREFIX + id);
+  await store().set({ [NOTE_INDEX]: ids });
 }
 
 /** Import [{ title, body }]; titles that collide become "Title (2)". */
 export async function importNotes(items) {
-  const titles = (await listNotes()).map((n) => n.title);
+  const existing = await listNotes();
+  const titles = existing.map((n) => n.title);
   const writes = {};
   const now = Date.now();
   for (const { title, body } of items) {
@@ -89,8 +121,10 @@ export async function importNotes(items) {
     const note = { id: newId(), title: t, body, created: now, updated: now };
     writes[NOTE_PREFIX + note.id] = note;
   }
+  const count = Object.keys(writes).length;
+  writes[NOTE_INDEX] = [...existing.map((n) => n.id), ...Object.keys(writes).map((k) => k.slice(NOTE_PREFIX.length))];
   await store().set(writes);
-  return Object.keys(writes).length;
+  return count;
 }
 
 export async function getFeedCache(feedId) {

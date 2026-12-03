@@ -1,5 +1,5 @@
 // Notes panel: list, editor/preview, [[ autocomplete, backlinks.
-import { listNotes, getNote, createNote, saveNote, deleteNote } from '../lib/store.js';
+import { listNotes, getNote, createNote, saveNote, deleteNote, NOTE_INDEX } from '../lib/store.js';
 import { mergeEdits } from '../lib/merge.js';
 import { buildLinkIndex } from '../lib/wikilinks.js';
 import { fuzzyMatch } from '../lib/fuzzy.js';
@@ -341,7 +341,7 @@ export function initNotes({ getBookmarks, openUrl }) {
   }
 
   browser.storage.onChanged.addListener((changes) => {
-    if (Object.keys(changes).some((k) => k.startsWith('note:'))) reload();
+    if (Object.keys(changes).some((k) => k.startsWith('note:') || k === NOTE_INDEX)) reload();
   });
 
   return {

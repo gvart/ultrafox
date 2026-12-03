@@ -176,6 +176,9 @@ A glass dashboard over a wallpaper (gradient presets or the user's own image):
 
 ### 4.2 Notes
 - **Model:** `Note { id, title, body (markdown), created, updated }`, stored at `storage.local` key `note:<id>`.
+  Key `noteIndex` lists every note id, so listing notes doesn't read the whole storage area (site icons, archive, feed
+  caches). `lib/store.js` writes it with each note; the background repairs it from `storage.onChanged` for note keys written
+  any other way (backup restore). Without it, the next listing scans once and writes it.
   Titles are unique (case-insensitive). Renaming a note rewrites the `[[Old]]` links that point to it.
 - **Editor:** plain textarea in *Edit* mode, rendered markdown in *Read* mode (toggle with ⌘E).
   Typing `[[` opens a suggestion list of notes and bookmarks. Autosaves after 500 ms of inactivity.
