@@ -24,8 +24,8 @@ Each part works without the other. Together they give the full experience.
   on `#browser` moves the strip below the page. Native tab groups (`browser.tabs.groups.enabled`)
   render correctly there (prototype screenshot, Marionette).
 - **The glass effect = translucent tints + `backdrop-filter` blur** inside the chrome and pages we own.
-  True macOS window vibrancy (desktop showing through) is **best effort / experimental**:
-  it depends on undocumented prefs and is not an acceptance criterion.
+  The frame is also see-through to the desktop where the OS supports it (§2.3); that is native window material,
+  which Marionette screenshots can't show, so it is checked by eye.
 - **macOS traffic lights** are drawn by the OS at the top-left. Once tabs leave the
   top, the nav-bar must reserve ~72 px of left padding. This is checked by hand (screenshot tooling cannot capture the native buttons).
 - **AMO can't ship the theme.** userChrome.css requires the
@@ -54,6 +54,13 @@ the URL-bar clutter (tracking-protection label, page-action buttons until hover)
 - **Fullscreen:** in window fullscreen the page loses its gap, corners and shadow but the bars stay (Firefox's own
   hide-and-reveal of the top bar still works). A fullscreen video or page (`[inDOMFullscreen]`) fills the screen on
   black, with no tab strip or toolbar.
+- **See-through glass frame:** under `@media` gates, `:root` and `body` lose their backgrounds and a `body::after` layer
+  (`appearance: -moz-window-titlebar`, the layer Firefox uses for its own native look, which Firefox 161 turns off by
+  default and under any `lwtheme`) carries the native material. A `body::before` tint above it is
+  `--toolbox-background-color` at 45%: the add-on's wallpaper frame colour, or Firefox's default frame colour without it.
+  macOS: gated on `widget.macos.titlebar-blend-mode.behind-window` (vibrancy blends with the desktop, not the window).
+  Windows 11: gated on `(-moz-windows-mica)`, i.e. `widget.windows.mica` (not verified on Windows). Linux and fullscreen
+  keep the opaque frame. The add-on's `theme.update()` colours stay opaque, so without the theme nothing changes.
 
 ### 2.4 `user.js` (prefs applied on every start)
 `toolkit.legacyUserProfileCustomizations.stylesheets=true`, `browser.tabs.groups.enabled=true`,
@@ -61,7 +68,8 @@ the URL-bar clutter (tracking-protection label, page-action buttons until hover)
 `browser.tabs.inTitlebar=1`, `browser.uidensity=1` (compact), `extensions.pocket.enabled=false`,
 `widget.macos.native-context-menus=false` (macOS draws its own context menus otherwise, which ignore userChrome.css,
 both its styling and its hiding), `browser.tabs.closeWindowWithLastTab=false` (closing the last visible tab, e.g. of a
-workspace, keeps the window). Like every pref here, they stay in `prefs.js` after uninstall; the uninstallers say so.
+workspace, keeps the window), `widget.macos.titlebar-blend-mode.behind-window=true` and `widget.windows.mica=true`
+(see-through glass frame, §2.3; each OS ignores the other's pref). Like every pref here, they stay in `prefs.js` after uninstall; the uninstallers say so.
 
 ### 2.4.1 Right-click menus
 - `#contentAreaContextMenu`, `#tabContextMenu` and their submenus are glass cards in Spotlight's family: 12 px radius,

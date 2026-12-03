@@ -119,7 +119,13 @@ System menus also ignore the hiding, so they show Firefox's full menus.
 
 `user.js` also sets `browser.tabs.closeWindowWithLastTab` to `false`, so closing the last visible tab never closes the window.
 
-> Uninstalling the theme leaves the prefs it set (in `prefs.js`) as they are, including the two above. Reset any you
+#### See-through glass
+The frame around the page (top bar, side gaps, tab strip) is real glass: your desktop shows through it, blurred, with a
+light tint of your wallpaper colour (or Firefox's own frame colour without the add-on). `user.js` turns it on with
+`widget.macos.titlebar-blend-mode.behind-window` on macOS and `widget.windows.mica` (the Mica backdrop) on Windows 11.
+Set the pref to `false` for the opaque frame. Linux keeps the opaque frame. In fullscreen the frame is opaque too.
+
+> Uninstalling the theme leaves the prefs it set (in `prefs.js`) as they are, including the ones above. Reset any you
 > don't want in `about:config`.
 
 ## Privacy

@@ -80,4 +80,19 @@ g = m.js(GEOM)
 check('back from fullscreen the page is a card again', g['tabbox'][0] > 0 and g['radius'] != '0px', g)
 m.js("gBrowser.removeTab(gBrowser.selectedTab, {animate:false})")
 
+# ── see-through glass frame (macOS vibrancy) ──
+# Screenshots don't show native vibrancy: check that the frame lets it through and keeps a tint, and that it
+# falls back to the opaque frame with the pref off.
+GLASS = """const b=document.body, cs=(e,p)=>getComputedStyle(e,p||null);
+return {root:cs(document.documentElement).backgroundColor+' '+cs(document.documentElement).backgroundImage, body:cs(b).backgroundColor+' '+cs(b).backgroundImage,
+  glass:cs(b,'::after').appearance+' '+cs(b,'::after').zIndex, tint:cs(b,'::before').backgroundColor}"""
+if m.js("return AppConstants.platform") == 'macosx':
+    g = m.js(GLASS)
+    check('glass: the frame is see-through over native vibrancy, with a tint',
+          g['root'] == g['body'] == 'rgba(0, 0, 0, 0) none' and g['glass'] == 'auto -2' and '/ 0.45)' in g['tint'], g)
+    m.js("Services.prefs.setBoolPref('widget.macos.titlebar-blend-mode.behind-window', false)"); time.sleep(0.5)
+    g = m.js(GLASS)
+    check('glass: with the pref off the frame is opaque again', g['glass'] == 'none auto' and g['body'] != 'rgba(0, 0, 0, 0) none', g)
+    m.js("Services.prefs.setBoolPref('widget.macos.titlebar-blend-mode.behind-window', true)")
+
 print('done', OUT, f"{sum(checks.values())}/{len(checks)} passed")

@@ -13,3 +13,7 @@ user_pref("browser.tabs.firefox-view", false);
 user_pref("widget.macos.native-context-menus", false);
 // Closing a workspace's last visible tab must not close the window (and its hidden tabs).
 user_pref("browser.tabs.closeWindowWithLastTab", false);
+// See-through glass frame (userChrome.css tints it): on macOS, vibrancy that blends with the desktop behind the
+// window; on Windows 11, the Mica backdrop. Each system ignores the other's pref.
+user_pref("widget.macos.titlebar-blend-mode.behind-window", true);
+user_pref("widget.windows.mica", true);
