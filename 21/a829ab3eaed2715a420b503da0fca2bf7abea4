@@ -1,0 +1,24 @@
+extension/lib/workspaces.js
+  s_e513e924d7e74b::t_287095134bc995 67-71,91-93,120,136-141,148,151-152
+  s_e513e924d7e74b::t_c5599a5032a776 149,153,206-207
+extension/lib/archive.js
+  s_e513e924d7e74b::t_287095134bc995 83
+tests/unit/workspaces.test.mjs
+  s_e513e924d7e74b::t_e7c5d1c1641a47 63-138
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "21a829ab3eaed2715a420b503da0fca2bf7abea4",
+  "prompts": {},
+  "sessions": {
+    "s_e513e924d7e74b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "823737ca-5ae9-4c64-9cb8-b219834acd80",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Vladlen Gladis <vladlen.gladis@deliveryhero.com>"
+    }
+  }
+}
