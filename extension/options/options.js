@@ -208,6 +208,49 @@ async function renderWorkspaces() {
 }
 browser.storage.onChanged.addListener((ch) => { if (ch.workspaces) renderWorkspaces(); });
 
+// ── tabs: auto-archive ──
+async function renderArchiveSettings() {
+  const s = await getSettings();
+  $('auto-archive').checked = s.autoArchive;
+  $('archive-after').value = String(s.archiveAfterHours);
+  $('archive-after').disabled = !s.autoArchive;
+}
+$('auto-archive').addEventListener('change', async (e) => { await saveSettings({ autoArchive: e.target.checked }); renderArchiveSettings(); });
+$('archive-after').addEventListener('change', (e) => saveSettings({ archiveAfterHours: Number(e.target.value) }));
+
+const dateFmt = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+async function renderArchive() {
+  const { archive = [] } = await browser.storage.local.get('archive');
+  $('archive-count').textContent = archive.length ? `(${archive.length})` : '';
+  const list = $('archive-list');
+  if (!archive.length) {
+    const li = document.createElement('li'); li.className = 'empty'; li.textContent = 'Nothing archived yet.';
+    return list.replaceChildren(li);
+  }
+  list.replaceChildren(...archive.map((e) => {
+    const li = document.createElement('li');
+    const meta = document.createElement('div'); meta.className = 'meta';
+    const title = document.createElement('b'); title.textContent = e.title;
+    const sub = document.createElement('small');
+    let host = '';
+    try { host = new URL(e.url).hostname; } catch { /* keep empty */ }
+    sub.textContent = `${host} · ${dateFmt.format(e.archivedAt)}${e.groupTitle ? ` · ${e.groupTitle}` : ''}`;
+    meta.append(title, sub);
+    const restore = document.createElement('button'); restore.type = 'button'; restore.textContent = 'Restore';
+    restore.setAttribute('aria-label', `Restore ${e.title}`);
+    restore.addEventListener('click', () => browser.runtime.sendMessage({ type: 'archive:restore', id: e.id }));
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'remove'; del.textContent = 'Delete';
+    del.setAttribute('aria-label', `Delete ${e.title} from the archive`);
+    del.addEventListener('click', () => browser.runtime.sendMessage({ type: 'archive:delete', id: e.id }));
+    li.append(meta, restore, del);
+    return li;
+  }));
+}
+browser.storage.onChanged.addListener((ch) => {
+  if (ch.archive) renderArchive();
+  if (ch.settings) renderArchiveSettings();
+});
+
 // ── notes & backup ──
 $('export-md').addEventListener('click', async () => {
   const notes = await listNotes();
@@ -264,4 +307,6 @@ browser.commands.getAll().then((cmds) => {
 renderFeeds();
 renderLook();
 renderWorkspaces();
+renderArchiveSettings();
+renderArchive();
 browser.storage.onChanged.addListener((ch) => { if (Object.keys(ch).some((k) => k.startsWith('feed:'))) renderFeeds(); });

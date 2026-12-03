@@ -130,4 +130,5 @@ kbd {
 .icon.emoji { font-size: 17px; line-height: 1; }
 /* More scopes than fit: the chips stay on one line and scroll sideways. */
 .chips { overflow-x: auto; scrollbar-width: none; }
-.chips button { flex: none; white-space: nowrap; }
+.chips { gap: 5px; }
+.chips button { flex: none; white-space: nowrap; padding-inline: 9px; }

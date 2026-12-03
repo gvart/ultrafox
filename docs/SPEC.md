@@ -175,7 +175,8 @@ A glass dashboard over a wallpaper (gradient presets or the user's own image):
 - **Empty query:** a short launcher in a fixed order: 3 recent tabs, tab groups, 2 recent notes, 2 commands.
 - **Keys:** ↑/↓ to move, Enter to open, ⌘Enter to open in a new tab (hint shown only where it applies), ⌥←/⌥→ to switch
   the scope chip (All, Tabs, Bookmarks, History, Notes, Events, Commands), Esc to close. Tab moves focus normally.
-  Prefixes `t:` `b:` `h:` `n:` `e:` `>` `w:` restrict the search to tabs, bookmarks, history, notes, events, actions or workspaces.
+  Prefixes `t:` `b:` `h:` `n:` `e:` `>` `w:` `a:` restrict the search to tabs, bookmarks, history, notes, events, actions,
+  workspaces or archived tabs.
   The input is an ARIA combobox; rows are options.
 - **Actions on a result:** a tab is switched to, a group is expanded and its first tab focused, a bookmark or history entry is opened, a note opens on the home page,
   an event opens its meeting link ("Join call") or, without one, the home page.
@@ -227,6 +228,23 @@ import and backup (a JSON snapshot), a note about the shortcut, and the one-line
   under a second). Outside macOS, closing the last window quits Firefox, so the restore is skipped when no normal window is left.
   Setting the pref to `false` avoids the round trip.
 - Firefox shows a one-time "An extension is hiding some of your tabs" notice the first time tabs are hidden.
+
+## 6.3 Auto-archive
+- An alarm (`archive-tabs`, every 15 min) closes tabs that haven't been active for the idle time (`settings.archiveAfterHours`,
+  12 h by default; 1 h, 6 h, 1 day or 7 days in settings), measured with `tab.lastAccessed`. On by default (`settings.autoArchive`).
+  Changing either setting runs a pass a few seconds later.
+- **Never archived:** pinned, audible, active (in any window), private and split-view tabs (`splitViewId` other than
+  `tabs.SPLIT_VIEW_ID_NONE`), and pages that aren't http(s) — so `about:` pages, UltraFox's own pages and anything that couldn't be
+  reopened stay.
+- Each archived tab is recorded first, then closed: `storage.local` key `archive` → `[{ id, url, title, favIconUrl, workspace,
+  groupTitle, archivedAt }]`, newest first. Entries older than 30 days are pruned on every pass. Big `data:` favicons aren't kept.
+- **Spotlight:** an Archived section and the `a:` prefix, weighted below open tabs and bookmarks. Opening an archived tab
+  reopens it in its workspace (switching there), in a tab group with the same name if that workspace has one in the window,
+  and removes it from the archive.
+- **Settings → Tabs:** the toggle, the idle time, and *View archive* with Restore and Delete for each entry.
+- `lib/archive.js` takes `now` as a parameter, so the unit tests fake the clock; the e2e test lowers the idle time to seconds.
+- Since `lastAccessed` is wall-clock time, tabs left in a session that was closed for longer than the idle time are archived
+  on the first pass after the next start (15 minutes after startup).
 
 ## 7. Repository and release
 

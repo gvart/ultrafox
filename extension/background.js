@@ -6,6 +6,7 @@ import { getSettings, listNotes, flatBookmarks, getFeedCache } from './lib/store
 import { toPlainText } from './lib/markdown.js';
 import { browserTheme } from './lib/browser-theme.js';
 import * as ws from './lib/workspaces.js';
+import * as archive from './lib/archive.js';
 
 const HOME_URL = browser.runtime.getURL('home/home.html');
 const SPOTLIGHT_URL = browser.runtime.getURL('spotlight/spotlight.html');
@@ -145,6 +146,7 @@ async function search(raw, originTabId) {
     want('action') ? ACTIONS : [],
     want('workspace') ? workspaceItems() : [],
     want('action') ? workspaceActions(originTabId) : [],
+    want('archived') && (q.trim() || kinds) ? archivedItems() : [],
   ]);
   // The tab you're on is never a useful result.
   const items = sources.flat().filter((it) => (!kinds || kinds.includes(it.kind)) && !(it.kind === 'tab' && it.id === originTabId));
@@ -184,6 +186,7 @@ async function openHome(hash, tabId, newTab) {
 
 async function openItem(item, { originTabId, newTab }) {
   if (await openWorkspaceItem(item, originTabId)) return;
+  if (item.kind === 'archived') return archive.restoreArchived(item.id);
   switch (item.kind) {
     case 'tab':
       await browser.tabs.update(item.id, { active: true });
@@ -348,4 +351,41 @@ async function openWorkspaceItem(item, originTabId) {
   if (item.kind === 'action' && item.id === 'new-workspace') { const w = await ws.createWorkspace(); await ws.switchTo(w.id); return true; }
   if (item.kind === 'action' && item.id === 'move-tab-ws' && originTabId != null) { await ws.moveTab(originTabId, item.ws); return true; }
   return false;
+}
+
+// ───────────── Auto-archive (lib/archive.js) ─────────────
+
+const ARCHIVE_ALARM = 'archive-tabs';
+const scheduleArchive = (delayInMinutes = 15) => browser.alarms.create(ARCHIVE_ALARM, { delayInMinutes, periodInMinutes: 15 });
+browser.alarms.onAlarm.addListener((a) => { if (a.name === ARCHIVE_ALARM) archive.runArchive(); });
+browser.runtime.onStartup.addListener(() => scheduleArchive());
+browser.runtime.onInstalled.addListener(() => scheduleArchive());
+browser.storage.onChanged.addListener(({ settings }) => {
+  const [a, b] = [settings?.oldValue, settings?.newValue];
+  // Turning it on or changing the idle time applies within seconds.
+  if (b && (a?.autoArchive !== b.autoArchive || a?.archiveAfterHours !== b.archiveAfterHours)) scheduleArchive(0.1);
+});
+
+browser.runtime.onMessage.addListener((msg) => {
+  switch (msg?.type) {
+    case 'archive:restore': return archive.restoreArchived(msg.id);
+    case 'archive:delete': return archive.deleteArchived(msg.id).then(() => true);
+  }
+  return undefined;
+});
+
+const archivedRel = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+async function archivedItems() {
+  const [list, { list: spaces }] = await Promise.all([archive.getArchive(), ws.getState()]);
+  const now = Date.now();
+  return list.map((e) => {
+    const ago = e.archivedAt - now;
+    const when = ago > -36e5 ? archivedRel.format(Math.round(ago / 6e4), 'minute')
+      : ago > -864e5 ? archivedRel.format(Math.round(ago / 36e5), 'hour') : archivedRel.format(Math.round(ago / 864e5), 'day');
+    const w = spaces.find((x) => x.id === e.workspace);
+    return {
+      kind: 'archived', id: e.id, title: e.title, url: e.url, favIconUrl: e.favIconUrl, lastUsed: e.archivedAt,
+      subtitle: [`Archived ${when}`, hostOf(e.url), ws.wsLabel(w)].filter(Boolean).join(' · '),
+    };
+  });
 }

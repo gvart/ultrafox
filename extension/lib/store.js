@@ -2,6 +2,7 @@
 //   note:<id>  → { id, title, body, created, updated }
 //   settings   → see DEFAULT_SETTINGS
 //   feed:<id>  → { events (parsed ICS), fetchedAt, error }
+//   workspaces → see lib/workspaces.js · archive → see lib/archive.js
 import { renameLinks, uniqueTitle, normTitle } from './wikilinks.js';
 
 export const DEFAULT_SETTINGS = {
@@ -12,6 +13,8 @@ export const DEFAULT_SETTINGS = {
   panels: { bookmarks: true, notes: true, calendar: true },
   tintBrowser: true,       // colour Firefox's toolbars and tab strip to match (browser.theme)
   themeHintDismissed: false, // the "Finish the look" card on Home
+  autoArchive: true,       // close tabs left idle, keep them 30 days in the archive (lib/archive.js)
+  archiveAfterHours: 12,
 };
 
 const NOTE_PREFIX = 'note:';

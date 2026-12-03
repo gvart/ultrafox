@@ -162,9 +162,51 @@ check('closing the last visible tab keeps the other workspaces\' tabs in that wi
       isinstance(st, list) and ['https://example.com/?solo', True] in st and any(not h for _, h in st), st)
 alt('1')
 
+# ── auto-archive: lower the idle time to ~2 s through the setting, then wait for the alarm ──
+m.ctx('chrome')
+m.js("const P=Services.scriptSecurityManager.getSystemPrincipal(); gBrowser.selectedTab=gBrowser.addTab('https://example.net/?spot',{triggeringPrincipal:P});"); time.sleep(1.5)
+before = bx("return (await browser.tabs.query({})).filter(t=>/^https?:/.test(t.url)).map(t=>t.url)")
+bx("const {settings}=await browser.storage.local.get('settings'); await browser.storage.local.set({settings:{...settings, archiveAfterHours: 0.0005}}); return 1")
+arch = []
+for _ in range(40):
+    time.sleep(1)
+    arch = bx("return (await browser.storage.local.get('archive')).archive || []")
+    if arch: break
+bx("const {settings}=await browser.storage.local.get('settings'); await browser.storage.local.set({settings:{...settings, autoArchive: false, archiveAfterHours: 12}}); return 1")
+after = bx("return (await browser.tabs.query({})).filter(t=>/^https?:/.test(t.url)).map(t=>t.url)")
+urls = sorted(e['url'] for e in arch)
+check('idle tabs get archived (recorded, then closed)', 'https://example.com/?docs' in urls and not any(u in after for u in urls), [urls, after])
+check('active tabs are never archived', 'https://example.net/?spot' in after and 'https://example.net/?spot' not in urls, after)
+docs = next((e for e in arch if e['url'] == 'https://example.com/?docs'), {})
+check('the record keeps workspace and tab group', docs.get('workspace') == 'home' and docs.get('groupTitle') == 'Dev', docs)
+res = bx("return (await browser.runtime.sendMessage({type:'search', q:'a: '})).map(r=>r.kind+':'+r.subtitle)")
+check('a: lists archived tabs in Spotlight', bool(res) and all(r.startswith('archived:Archived') for r in res), res)
+# Spotlight screenshot with the Archived section below open tabs
+m.ctx('chrome'); m.js("gBrowser.selectedTab = gBrowser.visibleTabs.find(t => t.linkedBrowser.currentURI.spec.endsWith('?spot'))"); time.sleep(0.5)
+m.ctx('content')
+for h in handles():
+    m.cmd("WebDriver:SwitchToWindow", {"handle": h, "focus": True})
+    if m.js("return location.href").endswith('?spot'): break
+m.ctx('chrome'); m.keys('', 'k'); time.sleep(2); m.ctx('content')
+m.cmd("WebDriver:SwitchToFrame", {"element": list(m.find('#ultrafox-spotlight-host iframe').values())[0]})
+m.keys('e', 'x', 'a', 'm'); time.sleep(1.2)
+heads = m.js("return [...document.querySelectorAll('.group-header')].map(e=>e.textContent)")
+check('Archived is its own Spotlight section, after open tabs', 'Archived' in heads and heads.index('Archived') > heads.index('Tabs') if 'Tabs' in heads else 'Archived' in heads, heads)
+m.cmd("WebDriver:SwitchToParentFrame"); chrome_shot('spotlight-archived')
+m.js("document.getElementById('ultrafox-spotlight-host')?.remove()")
+# restoring a Work tab reopens it in Work (and switches there) and drops it from the archive
+work = next((e for e in arch if e['url'] == 'https://example.com/?work'), None)
+st = bx("""await browser.runtime.sendMessage({type:'open', item:{kind:'archived', id: arguments[0]}});
+await new Promise(r=>setTimeout(r,1000));
+const s=await browser.runtime.sendMessage({type:'ws:list'}); const a=(await browser.storage.local.get('archive')).archive;
+return [s.list.find(w=>w.id===s.active).name, a.some(e=>e.id===arguments[0])]""".replace('arguments[0]', repr(work['id']) if work else "''"))
+v = visible()
+check('opening an archived tab restores it into its workspace', st == ['Work', False] and 'https://example.com/?work' in v, [st, v])
+alt('1')
+
 # settings: Tabs section
 bx("location.reload(); return 1"); time.sleep(1.5)
-bx("document.getElementById('tabs').scrollIntoView({block:'center'}); return 1"); time.sleep(0.5)
+bx("document.getElementById('archive-box').open = true; document.getElementById('tabs').scrollIntoView({block:'start'}); return 1"); time.sleep(0.5)
 m.shot(f'{OUT}/settings-tabs.png')
 check('settings list the workspaces', bx("return [...document.querySelectorAll('#ws-list li')].map(l=>l.textContent).join(' | ')").startswith('🏠 Home'))
 

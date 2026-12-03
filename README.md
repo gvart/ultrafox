@@ -19,7 +19,7 @@ UltraFox has two parts. Firefox add-ons can't restyle the browser window itself,
 ## Features
 
 - **Spotlight (⌥K).** Searches open tabs, tab groups, bookmarks, history (last 90 days), notes, calendar events and actions in one place,
-  with fuzzy matching. Use ↑/↓ to move, ↵ to open, ⌘↵ to open in a new tab, and ⌥←/⌥→ to switch scope. The prefixes `t:` `b:` `h:` `n:` `e:` `>` `w:` limit the search to tabs, bookmarks, history, notes, events, actions or workspaces.
+  with fuzzy matching. Use ↑/↓ to move, ↵ to open, ⌘↵ to open in a new tab, and ⌥←/⌥→ to switch scope. The prefixes `t:` `b:` `h:` `n:` `e:` `>` `w:` `a:` limit the search to tabs, bookmarks, history, notes, events, actions, workspaces or archived tabs.
   Events open their meeting link ("Join call").
   It works on any page: on `about:` pages, AMO, PDFs and similar pages it opens as a small window instead. On the home page you can also press `/`.
 - **Notes.** Markdown with `[[wikilinks]]` to notes *and* bookmarks, `[[target|alias]]`, task lists, backlinks,
@@ -35,6 +35,9 @@ UltraFox has two parts. Firefox add-ons can't restyle the browser window itself,
   Deleting a workspace moves its tabs to the previous one. Closing a workspace's last tab makes Firefox close the window;
   UltraFox reopens it at once so the other workspaces' tabs survive (set `browser.tabs.closeWindowWithLastTab` to `false`
   in `about:config` to avoid the flicker).
+- **Auto-archive.** Tabs you haven't looked at for 12 hours (or 1 h / 6 h / 1 day / 7 days) are closed and kept in an archive
+  for 30 days. Find them in Spotlight (`a:`); opening one brings it back in its workspace. Pinned, playing, active and split-view
+  tabs are never archived. Turn it off or browse the archive in *Settings → Tabs*.
 - **Bookmarks.** A tree of every bookmark with a filter, kept up to date as bookmarks change.
 - **Theme.** A compact top bar, a centred URL pill, a floating glass tab strip at the bottom with native Firefox tab groups, and light and dark modes.
   Opt-in compact mode hides the top bar until you hover over it.

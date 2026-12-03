@@ -12,13 +12,15 @@ const FILTERS = [
   { prefix: 'n: ', label: 'Notes' },
   { prefix: '> ', label: 'Commands' },
   { prefix: 'w: ', label: 'Workspaces' },
+  { prefix: 'a: ', label: 'Archived' },
 ];
-const KIND_LABEL = { tab: 'Tabs', group: 'Tab groups', bookmark: 'Bookmarks', history: 'History', note: 'Notes', event: 'Events', action: 'Commands', web: 'Web', workspace: 'Workspaces' };
+const KIND_LABEL = { tab: 'Tabs', group: 'Tab groups', bookmark: 'Bookmarks', history: 'History', note: 'Notes', event: 'Events', action: 'Commands', web: 'Web', workspace: 'Workspaces', archived: 'Archived' };
 const KIND_ICON = {
   tab: 'M4 6h16v12H4zM4 9h16', group: 'M3 7h7v10H3zM14 7h7v10h-7z', bookmark: 'M7 4h10v16l-5-4-5 4z',
   history: 'M12 7v5l3 2M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4', note: 'M6 4h9l3 3v13H6zM9 10h6M9 14h6',
   event: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', action: 'M13 3 5 14h6l-1 7 8-11h-6z', web: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18',
   workspace: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  archived: 'M4 5h16v4H4zM5 9v10h14V9M10 13h4',
 };
 
 const $q = document.getElementById('q');
@@ -98,7 +100,7 @@ function render() {
 
       const icon = document.createElement('span');
       icon.className = 'icon';
-      if (it.kind === 'tab' && it.favIconUrl && /^(https?:|data:image\/)/.test(it.favIconUrl)) {
+      if ((it.kind === 'tab' || it.kind === 'archived') && it.favIconUrl && /^(https?:|data:image\/)/.test(it.favIconUrl)) {
         const img = document.createElement('img');
         img.src = it.favIconUrl;
         img.alt = '';
@@ -124,7 +126,7 @@ function render() {
 
       const hint = document.createElement('span');
       hint.className = 'hint';
-      hint.textContent = { tab: 'Switch', group: 'Open group', note: 'Open note', action: 'Run', web: 'Search', event: it.url ? 'Join call' : 'Show calendar', workspace: 'Switch' }[it.kind] || 'Open';
+      hint.textContent = { tab: 'Switch', group: 'Open group', note: 'Open note', action: 'Run', web: 'Search', event: it.url ? 'Join call' : 'Show calendar', workspace: 'Switch', archived: 'Restore' }[it.kind] || 'Open';
 
       li.append(icon, text, hint);
       li.addEventListener('mousemove', () => { if (selected !== i) { selected = i; updateSelection(); } });
@@ -148,7 +150,7 @@ function updateSelection() {
   $q.setAttribute('aria-activedescendant', results.length ? `r${selected}` : '');
   // ⌘↵ only means something for things that open a page.
   const k = visualOrder()[selected]?.kind;
-  document.getElementById('hint-newtab').hidden = !k || k === 'tab' || k === 'group' || k === 'action' || k === 'workspace';
+  document.getElementById('hint-newtab').hidden = !k || k === 'tab' || k === 'group' || k === 'action' || k === 'workspace' || k === 'archived';
 }
 
 function currentFilter() {
