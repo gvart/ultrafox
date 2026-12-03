@@ -15,7 +15,7 @@ server = subprocess.Popen([sys.executable, '-m', 'http.server', '8765', '--bind'
                           cwd=os.path.join(ROOT, 'tests', 'fixtures'), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 ID = '{b874cd06-da92-4e0a-b85a-b79c6f8bf33f}'
 subprocess.run([os.path.join(HERE, 'launch.sh')] + (['dark'] if DARK else []), check=True)
-m = M()
+m = M(port=int(os.environ.get('UF_PORT', '2828')))
 if STORE:
     m.ctx('chrome'); m.cmd('WebDriver:SetWindowRect', {'width': 1280, 'height': 800}); m.ctx('content')
 m.install(EXT); time.sleep(1.5)
