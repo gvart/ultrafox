@@ -600,6 +600,19 @@ tab-group .tab-group-line {
   border-radius: 2px !important;
 }
 
+/* Drag-to-group feedback. Firefox marks the tab (or collapsed group label) a held tab will group with by
+   [dragover-groupTarget] and colours it with --dragover-tab-group-color; the quiet tab backgrounds above wiped that out. */
+#tabbrowser-tabs[movingtab-group] .tabbrowser-tab > .tab-stack > .tab-background[dragover-groupTarget] {
+  background: color-mix(in srgb, var(--dragover-tab-group-color) 16%, transparent) !important;
+  box-shadow: inset 0 0 0 2px var(--dragover-tab-group-color) !important;
+}
+#tabbrowser-tabs[movingtab-group] .tabbrowser-tab:is([selected], [multiselected]) > .tab-stack > .tab-background {
+  box-shadow: inset 0 0 0 2px var(--dragover-tab-group-color), 0 2px 10px rgba(0, 0, 0, 0.12) !important;
+}
+#tabbrowser-tabs[movingtab-group] .tab-group-label[dragover-groupTarget] {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tab-group-color) 40%, transparent) !important;
+}
+
 /* Tab context menus / group panels open upward naturally; nothing to do. */
 
 /* workspaces button */
