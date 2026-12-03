@@ -203,11 +203,27 @@ return [s.list.find(w=>w.id===s.active).name, a.some(e=>e.id===arguments[0])]"""
 v = visible()
 check('opening an archived tab restores it into its workspace', st == ['Work', False] and 'https://example.com/?work' in v, [st, v])
 alt('1')
+# …and into a tab group of the same name, when its workspace has one in the window
+m.ctx('chrome')
+m.js("const P=Services.scriptSecurityManager.getSystemPrincipal(); gBrowser.addTabGroup([gBrowser.addTab('https://example.org/?dev2',{triggeringPrincipal:P})],{label:'Dev',color:'blue'});"); time.sleep(1.5)
+st = bx("""await browser.runtime.sendMessage({type:'open', item:{kind:'archived', id: arguments[0]}});
+await new Promise(r=>setTimeout(r,1000));
+const [t]=await browser.tabs.query({url:'https://example.com/?docs'}); if (!t) return 'not reopened';
+const [d]=await browser.tabs.query({url:'https://example.org/?dev2'});
+return [t.groupId !== -1 && t.groupId === d.groupId, (await browser.storage.local.get('archive')).archive.length]""".replace('arguments[0]', repr(docs.get('id', ''))))
+check('…and back into its tab group', isinstance(st, list) and st[0] is True and st[1] == len(arch) - 2, st)
 
 # settings: Tabs section
 bx("location.reload(); return 1"); time.sleep(1.5)
 bx("document.getElementById('archive-box').open = true; document.getElementById('tabs').scrollIntoView({block:'start'}); return 1"); time.sleep(0.5)
 m.shot(f'{OUT}/settings-tabs.png')
 check('settings list the workspaces', bx("return [...document.querySelectorAll('#ws-list li')].map(l=>l.textContent).join(' | ')").startswith('🏠 Home'))
+
+# the popup's edit mode, shown in a tab
+import base64
+m.go(base + 'workspaces/popup.html'); time.sleep(1); m.click('#edit'); time.sleep(0.6)
+el = list(m.find('body').values())[0]
+open(f'{OUT}/popup-edit.png', 'wb').write(base64.b64decode(m.cmd("WebDriver:TakeScreenshot", {"id": el})["value"]))
+check('edit rows fit the popup width', m.js("return [...document.querySelectorAll('.edit-row')].every(r => r.scrollWidth <= r.clientWidth + 1)"))
 
 print('done', OUT, f"{sum(checks.values())}/{len(checks)} passed")

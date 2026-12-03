@@ -224,8 +224,8 @@ import and backup (a JSON snapshot), a note about the shortcut, and the one-line
   `sessions.restore` and only that tab is dropped: the window briefly closes and reopens.
   Checked on Firefox 161: a deliberate close (⇧⌘W) of such a window is indistinguishable (same `tabs.onRemoved` events, all with
   `isWindowClosing: true`, same closed-window entry), so it also comes back without the tab that was showing; the hidden tabs
-  are never lost. Quitting (⌘Q) records no closed window, so nothing reopens and shutdown isn't delayed (verified: exits in
-  under a second). Outside macOS, closing the last window quits Firefox, so the restore is skipped when no normal window is left.
+  are never lost. Quitting (⌘Q) with hidden tabs was checked to exit in under a second without reopening a window (the session
+  store doesn't list windows closed by quitting as closed windows). Outside macOS, closing the last window quits Firefox, so the restore is skipped when no normal window is left.
   Setting the pref to `false` avoids the round trip.
 - Firefox shows a one-time "An extension is hiding some of your tabs" notice the first time tabs are hidden.
 

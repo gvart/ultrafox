@@ -7,6 +7,7 @@ import { toPlainText } from './lib/markdown.js';
 import { browserTheme } from './lib/browser-theme.js';
 import * as ws from './lib/workspaces.js';
 import * as archive from './lib/archive.js';
+import { DEFAULT_SETTINGS } from './lib/store.js';
 
 const HOME_URL = browser.runtime.getURL('home/home.html');
 const SPOTLIGHT_URL = browser.runtime.getURL('spotlight/spotlight.html');
@@ -361,9 +362,10 @@ browser.alarms.onAlarm.addListener((a) => { if (a.name === ARCHIVE_ALARM) archiv
 browser.runtime.onStartup.addListener(() => scheduleArchive());
 browser.runtime.onInstalled.addListener(() => scheduleArchive());
 browser.storage.onChanged.addListener(({ settings }) => {
-  const [a, b] = [settings?.oldValue, settings?.newValue];
+  if (!settings?.newValue) return;
+  const [a, b] = [{ ...DEFAULT_SETTINGS, ...settings.oldValue }, { ...DEFAULT_SETTINGS, ...settings.newValue }];
   // Turning it on or changing the idle time applies within seconds.
-  if (b && (a?.autoArchive !== b.autoArchive || a?.archiveAfterHours !== b.archiveAfterHours)) scheduleArchive(0.1);
+  if (a.autoArchive !== b.autoArchive || a.archiveAfterHours !== b.archiveAfterHours) scheduleArchive(0.1);
 });
 
 browser.runtime.onMessage.addListener((msg) => {

@@ -82,7 +82,6 @@ export const restoreArchived = (id) => serial(async () => {
   const list = await getArchive();
   const e = list.find((x) => x.id === id);
   if (!e) return false;
-  await browser.storage.local.set({ [KEY]: list.filter((x) => x.id !== id) });
   const state = await ws.getState();
   const target = state.list.some((w) => w.id === e.workspace) ? e.workspace : state.active;
   if (target !== state.active) await ws.switchTo(target);
@@ -94,5 +93,7 @@ export const restoreArchived = (id) => serial(async () => {
     const group = groups.find((g) => inWindow.some((t) => t.groupId === g.id && map.get(t.id) === target));
     if (group) await browser.tabs.group({ groupId: group.id, tabIds: [tab.id] });
   }
+  // Forget it only once the tab is back.
+  await browser.storage.local.set({ [KEY]: (await getArchive()).filter((x) => x.id !== id) });
   return true;
 });
