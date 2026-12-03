@@ -1,5 +1,5 @@
 // Workspaces (Zen-style): separate sets of tabs; one is active, in every normal window at once.
-//   storage.local `workspaces` → { list: [{ id, name, icon }], active }
+//   storage.local `workspaces` → { list: [{ id, name, icon }], active, lastActive: { [id]: time it was last switched to or away from } }
 // Each tab's workspace id lives on the tab itself (sessions.setTabValue 'ws'), so it survives restarts,
 // where tab ids change. The in-memory map is only a cache: the event page can be unloaded at any time.
 // Pinned tabs stay visible in every workspace. Private windows are never touched.
@@ -14,7 +14,13 @@ export const DEFAULT_WORKSPACES = { list: [{ id: 'home', name: 'Home', icon: '�
 /** Repair a stored state: at least one workspace, and `active` names one of them. */
 export function normalizeState(s) {
   const list = Array.isArray(s?.list) && s.list.length ? s.list : DEFAULT_WORKSPACES.list;
-  return { list, active: list.some((w) => w.id === s?.active) ? s.active : list[0].id };
+  return { list, active: list.some((w) => w.id === s?.active) ? s.active : list[0].id, lastActive: s?.lastActive || {} };
+}
+
+/** Make `id` active, stamping both the workspace left and the one entered (auto-archive counts idle time from there). */
+export function withActive(state, id, now = Date.now()) {
+  if (id === state.active) return { ...state, lastActive: { ...state.lastActive } };
+  return { ...state, active: id, lastActive: { ...state.lastActive, [state.active]: now, [id]: now } };
 }
 
 /**
@@ -115,7 +121,7 @@ export function onTabActivated({ tabId }) {
     const ws = (await tabWorkspaces()).get(tabId);
     const state = await getState();
     if (!ws || ws === state.active || !state.list.some((w) => w.id === ws)) return;
-    await saveState({ ...state, active: ws });
+    await saveState(withActive(state, ws));
     await applyActive(ws, tabId);
   });
 }
@@ -174,7 +180,7 @@ export const applyStored = () => serial(async () => applyActive((await getState(
 export const switchTo = (id, preferTabId) => serial(async () => {
   const state = await getState();
   if (!state.list.some((w) => w.id === id)) return;
-  await saveState({ ...state, active: id });
+  await saveState(withActive(state, id));
   await applyActive(id, preferTabId);
 });
 
@@ -219,7 +225,8 @@ export const deleteWorkspace = (id) => serial(async () => {
   if (!to) return false; // the last workspace can't go
   const map = await tabWorkspaces();
   for (const [tabId, ws] of [...map]) if (ws === id) await assign(tabId, to).catch(() => {});
-  const next = { list: s.list.filter((w) => w.id !== id), active: s.active === id ? to : s.active };
+  const next = { ...withActive(s, s.active === id ? to : s.active), list: s.list.filter((w) => w.id !== id) };
+  delete next.lastActive[id];
   await saveState(next);
   await applyActive(next.active);
   return true;
@@ -232,7 +239,7 @@ export const moveTab = (tabId, wsId) => serial(async () => {
   const tab = await browser.tabs.get(tabId);
   if (tab.groupId != null && tab.groupId !== -1) await browser.tabs.ungroup(tabId);
   await assign(tabId, wsId);
-  await saveState({ ...s, active: wsId });
+  await saveState(withActive(s, wsId));
   await applyActive(wsId, tabId);
 });
 

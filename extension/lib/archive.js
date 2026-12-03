@@ -1,5 +1,8 @@
 // Auto-archive: tabs left idle (not active) for a while are recorded, then closed. Kept 30 days.
 //   storage.local `archive` → [{ id, url, title, favIconUrl, workspace, groupTitle, archivedAt }], newest first
+//   storage.session `startedAt` → when this browser session began (survives event-page restarts, not browser restarts)
+// Idle time only counts while Firefox runs and since the tab's workspace was last visited:
+//   idle = now − max(tab.lastAccessed, startedAt, workspaces.lastActive[tab's workspace])
 // Pure helpers take `now`, so the clock can be faked in tests.
 import { getSettings } from './store.js';
 import * as ws from './workspaces.js';
@@ -12,14 +15,19 @@ const SPLIT_VIEW_ID_NONE = -1; // browser.tabs.SPLIT_VIEW_ID_NONE
 
 /**
  * Archive a tab only if it's an ordinary web page nobody is looking at: not pinned, audible, active (in any window),
- * private or in a split view, and idle for `idleMs`. Only http(s) pages, since those are the ones that can be reopened
- * (this also keeps about: pages and UltraFox's own pages).
+ * private or in a split view, and idle for `idleMs` since `since` (or its last use, whichever is later). Only http(s)
+ * pages, since those are the ones that can be reopened (this also keeps about: pages and UltraFox's own pages).
  */
-export function isArchivable(tab, { now, idleMs }) {
+export function isArchivable(tab, { now, idleMs, since = 0 }) {
   if (tab.pinned || tab.audible || tab.active || tab.incognito) return false;
   if (tab.splitViewId != null && tab.splitViewId !== SPLIT_VIEW_ID_NONE) return false;
   if (!/^https?:/i.test(tab.url || '')) return false;
-  return !!tab.lastAccessed && now - tab.lastAccessed >= idleMs;
+  return !!tab.lastAccessed && now - Math.max(tab.lastAccessed, since) >= idleMs;
+}
+
+/** The tabs to archive now. `wsOf(tab)` names its workspace; `lastActive` is when each workspace was last switched to or from. */
+export function pickIdle(tabs, { now, idleMs, startedAt = 0, lastActive = {}, wsOf = () => null }) {
+  return tabs.filter((t) => isArchivable(t, { now, idleMs, since: Math.max(startedAt, lastActive[wsOf(t)] || 0) }));
 }
 
 export function makeRecord(tab, { now, workspace = null, groupTitle = '' }) {
@@ -50,6 +58,16 @@ function serial(fn) {
   return run;
 }
 
+/** Call when the browser session starts (runtime.onStartup / onInstalled). */
+export const markSessionStart = (now = Date.now()) => browser.storage.session.set({ startedAt: now });
+
+async function sessionStart(now) {
+  const { startedAt } = await browser.storage.session.get('startedAt');
+  if (startedAt) return startedAt;
+  await markSessionStart(now); // unknown (e.g. storage.session was cleared): count from now, never archive early
+  return now;
+}
+
 export async function getArchive() {
   return (await browser.storage.local.get(KEY))[KEY] || [];
 }
@@ -61,10 +79,9 @@ export const runArchive = ({ now = Date.now() } = {}) => serial(async () => {
   let victims = [];
   let added = [];
   if (s.autoArchive) {
-    const idleMs = s.archiveAfterHours * 3600e3;
-    victims = (await browser.tabs.query({})).filter((t) => isArchivable(t, { now, idleMs }));
+    const [startedAt, { lastActive }, map] = await Promise.all([sessionStart(now), ws.getState(), ws.tabWorkspaces()]);
+    victims = pickIdle(await browser.tabs.query({}), { now, idleMs: s.archiveAfterHours * 3600e3, startedAt, lastActive, wsOf: (t) => map.get(t.id) });
     if (victims.length) {
-      const map = await ws.tabWorkspaces();
       const groups = browser.tabGroups ? await browser.tabGroups.query({}) : [];
       added = victims.map((t) => makeRecord(t, { now, workspace: map.get(t.id) ?? null, groupTitle: groups.find((g) => g.id === t.groupId)?.title || '' }));
     }

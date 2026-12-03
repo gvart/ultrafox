@@ -1,15 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeState, planSwitch, fallbackWorkspace, moveInList, nextName, wsLabel, DEFAULT_WORKSPACES } from '../../extension/lib/workspaces.js';
+import { normalizeState, withActive, planSwitch, fallbackWorkspace, moveInList, nextName, wsLabel, DEFAULT_WORKSPACES } from '../../extension/lib/workspaces.js';
 import { parseQuery } from '../../extension/lib/fuzzy.js';
 
 const A = { id: 'a', name: 'Home', icon: '🏠' }, B = { id: 'b', name: 'Work', icon: '💼' }, C = { id: 'c', name: 'Read', icon: '' };
 
 test('workspaces: normalizeState repairs empty or dangling state', () => {
-  assert.deepEqual(normalizeState(undefined), DEFAULT_WORKSPACES);
-  assert.deepEqual(normalizeState({ list: [], active: 'x' }), DEFAULT_WORKSPACES);
-  assert.deepEqual(normalizeState({ list: [A, B], active: 'gone' }), { list: [A, B], active: 'a' });
-  assert.deepEqual(normalizeState({ list: [A, B], active: 'b' }), { list: [A, B], active: 'b' });
+  const fresh = { ...DEFAULT_WORKSPACES, lastActive: {} };
+  assert.deepEqual(normalizeState(undefined), fresh);
+  assert.deepEqual(normalizeState({ list: [], active: 'x' }), fresh);
+  assert.deepEqual(normalizeState({ list: [A, B], active: 'gone' }), { list: [A, B], active: 'a', lastActive: {} });
+  assert.deepEqual(normalizeState({ list: [A, B], active: 'b', lastActive: { a: 5 } }), { list: [A, B], active: 'b', lastActive: { a: 5 } });
+});
+
+test('workspaces: switching stamps the workspace left and the one entered', () => {
+  const s = { list: [A, B], active: 'a', lastActive: { a: 1, b: 2 } };
+  assert.deepEqual(withActive(s, 'b', 100), { list: [A, B], active: 'b', lastActive: { a: 100, b: 100 } });
+  assert.deepEqual(withActive(s, 'a', 100).lastActive, { a: 1, b: 2 }); // not a switch
 });
 
 test('workspaces: planSwitch shows the target, hides the rest, keeps pinned tabs', () => {

@@ -36,7 +36,7 @@ UltraFox has two parts. Firefox add-ons can't restyle the browser window itself,
   UltraFox reopens it at once so the other workspaces' tabs survive (set `browser.tabs.closeWindowWithLastTab` to `false`
   in `about:config` to avoid the flicker).
 - **Auto-archive.** Tabs you haven't looked at for 12 hours (or 1 h / 6 h / 1 day / 7 days) are closed and kept in an archive
-  for 30 days. Find them in Spotlight (`a:`); opening one brings it back in its workspace. Pinned, playing, active and split-view
+  for 30 days. Only time with Firefox open counts, and only since you last visited the tab's workspace. Find them in Spotlight (`a:`); opening one brings it back in its workspace. Pinned, playing, active and split-view
   tabs are never archived. Turn it off or browse the archive in *Settings → Tabs*.
 - **Bookmarks.** A tree of every bookmark with a filter, kept up to date as bookmarks change.
 - **Theme.** A compact top bar, a centred URL pill, a floating glass tab strip at the bottom with native Firefox tab groups, and light and dark modes.

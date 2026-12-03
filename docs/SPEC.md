@@ -230,8 +230,13 @@ import and backup (a JSON snapshot), a note about the shortcut, and the one-line
 - Firefox shows a one-time "An extension is hiding some of your tabs" notice the first time tabs are hidden.
 
 ## 6.3 Auto-archive
-- An alarm (`archive-tabs`, every 15 min) closes tabs that haven't been active for the idle time (`settings.archiveAfterHours`,
-  12 h by default; 1 h, 6 h, 1 day or 7 days in settings), measured with `tab.lastAccessed`. On by default (`settings.autoArchive`).
+- An alarm (`archive-tabs`, every 15 min) closes tabs that have been idle for the idle time (`settings.archiveAfterHours`,
+  12 h by default; 1 h, 6 h, 1 day or 7 days in settings). On by default (`settings.autoArchive`).
+- **Idle only counts while Firefox runs and since the tab's workspace was last visited:**
+  `idle = now − max(tab.lastAccessed, startedAt, lastActive[workspace])`. `startedAt` is written to `storage.session` on
+  `runtime.onStartup`/`onInstalled`, so an event-page wake-up mid-session doesn't reset it (and a browser restart does);
+  `workspaces.lastActive` stamps a workspace whenever it is switched to or away from. A night with Firefox closed, or a
+  workspace you looked at an hour ago, archives nothing.
   Changing either setting runs a pass a few seconds later.
 - **Never archived:** pinned, audible, active (in any window), private and split-view tabs (`splitViewId` other than
   `tabs.SPLIT_VIEW_ID_NONE`), and pages that aren't http(s) — so `about:` pages, UltraFox's own pages and anything that couldn't be
@@ -243,8 +248,6 @@ import and backup (a JSON snapshot), a note about the shortcut, and the one-line
   and removes it from the archive.
 - **Settings → Tabs:** the toggle, the idle time, and *View archive* with Restore and Delete for each entry.
 - `lib/archive.js` takes `now` as a parameter, so the unit tests fake the clock; the e2e test lowers the idle time to seconds.
-- Since `lastAccessed` is wall-clock time, tabs left in a session that was closed for longer than the idle time are archived
-  on the first pass after the next start (15 minutes after startup).
 
 ## 7. Repository and release
 

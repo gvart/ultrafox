@@ -359,8 +359,8 @@ async function openWorkspaceItem(item, originTabId) {
 const ARCHIVE_ALARM = 'archive-tabs';
 const scheduleArchive = (delayInMinutes = 15) => browser.alarms.create(ARCHIVE_ALARM, { delayInMinutes, periodInMinutes: 15 });
 browser.alarms.onAlarm.addListener((a) => { if (a.name === ARCHIVE_ALARM) archive.runArchive(); });
-browser.runtime.onStartup.addListener(() => scheduleArchive());
-browser.runtime.onInstalled.addListener(() => scheduleArchive());
+browser.runtime.onStartup.addListener(() => { archive.markSessionStart(); scheduleArchive(); });
+browser.runtime.onInstalled.addListener(() => { archive.markSessionStart(); scheduleArchive(); });
 browser.storage.onChanged.addListener(({ settings }) => {
   if (!settings?.newValue) return;
   const [a, b] = [{ ...DEFAULT_SETTINGS, ...settings.oldValue }, { ...DEFAULT_SETTINGS, ...settings.newValue }];
