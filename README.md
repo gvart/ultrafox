@@ -14,7 +14,7 @@ UltraFox has two parts. Firefox add-ons can't restyle the browser window itself,
 | Part | What you get | Install |
 |---|---|---|
 | **Extension** | Home page (notes · calendar · bookmarks · graph), Spotlight, settings | Firefox Add-ons (AMO), or a release `.zip` |
-| **Theme** | Tabs at the bottom, clutter hidden, the page shown as a rounded card, glass tab strip | `scripts/install.sh` |
+| **Theme** | Tabs at the bottom, clutter hidden, the page shown as a rounded card, glass tab strip and menus | `scripts/install.sh` (macOS, Linux) or `scripts/install.ps1` (Windows) |
 
 ## Features
 
@@ -33,7 +33,8 @@ UltraFox has two parts. Firefox add-ons can't restyle the browser window itself,
   (daily, weekly, monthly, yearly, nth weekday, last day of month), EXDATE and moved occurrences.
 - **Bookmarks.** A tree of every bookmark with a filter, kept up to date as bookmarks change.
 - **Theme.** A compact top bar, a centred URL pill, a floating glass tab strip at the bottom with native Firefox tab groups, and light and dark modes.
-  Opt-in compact mode hides the top bar until you hover over it.
+  Opt-in compact mode hides the top bar until you hover over it. Right-click menus are glass cards trimmed to what you use,
+  and Firefox's split view shows two page cards side by side.
 
 ## Install
 
@@ -57,12 +58,22 @@ Firefox add-ons can't change the browser window, so this part installs with one 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/gvart/ultrafox/main/scripts/install.sh | bash
 ```
+On Windows, paste this into PowerShell:
+```powershell
+irm https://raw.githubusercontent.com/gvart/ultrafox/main/scripts/install.ps1 | iex
+```
 It downloads the theme from the latest release, asks which Firefox profile to use (your main one is the default),
 and offers to restart Firefox. Run it again to update. To remove it, run the uninstall command it prints, or:
 ```sh
 curl -fsSL https://raw.githubusercontent.com/gvart/ultrafox/main/scripts/uninstall.sh | bash -s -- "<profile-dir>"
 ```
-From a clone, `scripts/install.sh` and `scripts/uninstall.sh <profile-dir>` do the same with the local files.
+On Windows:
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/gvart/ultrafox/main/scripts/uninstall.ps1))) "<profile-dir>"
+```
+From a clone, `scripts/install.sh` and `scripts/uninstall.sh <profile-dir>` (or `scripts\install.ps1` and
+`scripts\uninstall.ps1 <profile-dir>`) do the same with the local files. The Windows installer finds your profiles in
+`%APPDATA%\Mozilla\Firefox\profiles.ini` and preselects the one Firefox starts with.
 
 The installer never overwrites anything:
 - An existing `chrome/` folder is moved to `chrome.bak-<timestamp>`.
@@ -79,7 +90,28 @@ To change the look, edit the variables at the top of `theme/userChrome.css`:
 | `--uf-blur` | Glass blur |
 | `--uf-autohide-nav: 1` | Turns on compact mode |
 
-> Uninstalling the theme leaves the prefs it set (in `prefs.js`) as they are. Reset any you don't want in `about:config`.
+#### Right-click menus
+The theme restyles the page and tab right-click menus as glass cards and hides rarely used items. Each group comes back
+with a pref: open `about:config`, search the name, set it to `true`. It applies right away. *Settings → Right-click menus*
+lists the same groups with Copy buttons.
+
+| Pref | Brings back |
+|---|---|
+| `ultrafox.menu.ai` | Ask an AI chatbot, AI tab, Translate selection, Google Lens, link preview, Mini Window |
+| `ultrafox.menu.send` | Send page, link or image to a device; Email image |
+| `ultrafox.menu.keyboard` | Back, Forward, Reload, Undo, Cut, Copy, Paste, Select All, Bookmark and Save page, Take Screenshot |
+| `ultrafox.menu.page` | Set as desktop background, This Frame, playback speed and loop, View selection source, text direction, Copy link to highlight |
+| `ultrafox.menu.links` | Open link in this tab, a new window, a private window or a container; Save link; Copy clean link |
+| `ultrafox.menu.tabs` | Tab menu: Bookmark, Move, Share, Send, Select all tabs, Reopen in container, Close duplicates, Reopen closed tab, AI |
+
+On macOS, Firefox normally draws right-click menus with the system, and those ignore the theme. So `user.js` sets
+`widget.macos.native-context-menus` to `false`. To get the system menus back, reset that pref in `about:config`.
+System menus also ignore the hiding, so they show Firefox's full menus.
+
+`user.js` also sets `browser.tabs.closeWindowWithLastTab` to `false`, so closing the last visible tab never closes the window.
+
+> Uninstalling the theme leaves the prefs it set (in `prefs.js`) as they are, including the two above. Reset any you
+> don't want in `about:config`.
 
 ## Privacy
 

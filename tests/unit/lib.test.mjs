@@ -147,3 +147,17 @@ test('mix and install command', () => {
   assert.equal(mix('#000000', '#ffffff', 0.5), '#808080');
   assert.match(INSTALL_COMMAND, /^curl -fsSL https:\/\/raw\.githubusercontent\.com\/gvart\/ultrafox\/main\/scripts\/install\.sh \| bash$/);
 });
+
+import { INSTALL_COMMAND_POWERSHELL, installFor, MENU_GROUPS } from '../../extension/lib/browser-theme.js';
+import { readFileSync } from 'node:fs';
+test('install command follows the OS', () => {
+  assert.match(INSTALL_COMMAND_POWERSHELL, /^irm https:\/\/raw\.githubusercontent\.com\/gvart\/ultrafox\/main\/scripts\/install\.ps1 \| iex$/);
+  assert.deepEqual(installFor('win'), { command: INSTALL_COMMAND_POWERSHELL, shell: 'PowerShell' });
+  assert.deepEqual(installFor('mac'), { command: INSTALL_COMMAND, shell: 'Terminal' });
+  assert.equal(installFor('linux').command, INSTALL_COMMAND);
+});
+test('Settings lists exactly the menu prefs the theme reads', () => {
+  const css = readFileSync(new URL('../../theme/userChrome.css', import.meta.url), 'utf8');
+  const inCss = new Set(css.match(/ultrafox\.menu\.[a-z]+/g));
+  assert.deepEqual(new Set(MENU_GROUPS.map((g) => g.pref)), inCss);
+});

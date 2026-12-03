@@ -1,6 +1,6 @@
 // Home page bootstrap: clock, wallpaper, panels, view switching, Spotlight overlay.
 import { getSettings, saveSettings } from '../lib/store.js';
-import { INSTALL_COMMAND, INSTALL_DOCS } from '../lib/browser-theme.js';
+import { installFor, INSTALL_DOCS } from '../lib/browser-theme.js';
 import { initBookmarks } from './bookmarks.js';
 import { initNotes } from './notes.js';
 import { initCalendar } from './calendar.js';
@@ -111,12 +111,14 @@ darkMq.addEventListener('change', reportScheme);
 async function initThemeHint() {
   const s = await getSettings();
   const card = $('theme-hint');
+  const { command, shell } = installFor((await browser.runtime.getPlatformInfo()).os);
   card.hidden = !!s.themeHintDismissed;
-  $('theme-hint-cmd').textContent = INSTALL_COMMAND;
+  $('theme-hint-cmd').textContent = command;
+  card.querySelector('.theme-hint-shell').textContent = shell;
   $('theme-hint-docs').href = INSTALL_DOCS;
   $('theme-hint-copy').addEventListener('click', async (e) => {
-    await navigator.clipboard.writeText(INSTALL_COMMAND);
-    e.target.textContent = 'Copied — paste it in Terminal';
+    await navigator.clipboard.writeText(command);
+    e.target.textContent = `Copied — paste it in ${shell}`;
     setTimeout(() => { e.target.textContent = 'Copy command'; }, 3000);
   });
   $('theme-hint-done').addEventListener('click', async () => {

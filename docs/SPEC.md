@@ -11,7 +11,7 @@ It ships as **two parts**, because Firefox add-ons cannot restyle the browser wi
 | Part | What it does | Distribution |
 |---|---|---|
 | **Extension** (`extension/`) | Home page (notes, calendar, bookmarks, graph), Spotlight, settings | addons.mozilla.org (AMO) + GitHub releases |
-| **Theme** (`theme/`) | `userChrome.css` + `user.js`: bottom tabs, hidden clutter, glass chrome | GitHub, installed with `scripts/install.sh` |
+| **Theme** (`theme/`) | `userChrome.css` + `user.js`: bottom tabs, hidden clutter, glass chrome | GitHub, installed with `scripts/install.sh` or `scripts/install.ps1` (Windows) |
 
 Each part works without the other. Together they give the full experience.
 
@@ -55,10 +55,47 @@ the URL-bar clutter (tracking-protection label, page-action buttons until hover)
 ### 2.4 `user.js` (prefs applied on every start)
 `toolkit.legacyUserProfileCustomizations.stylesheets=true`, `browser.tabs.groups.enabled=true`,
 `sidebar.verticalTabs=false`, `browser.toolbars.bookmarks.visibility="never"`,
-`browser.tabs.inTitlebar=1`, `browser.uidensity=1` (compact), `extensions.pocket.enabled=false`.
+`browser.tabs.inTitlebar=1`, `browser.uidensity=1` (compact), `extensions.pocket.enabled=false`,
+`widget.macos.native-context-menus=false` (macOS draws its own context menus otherwise, which ignore userChrome.css,
+both its styling and its hiding), `browser.tabs.closeWindowWithLastTab=false` (closing the last visible tab, e.g. of a
+workspace, keeps the window). Like every pref here, they stay in `prefs.js` after uninstall; the uninstallers say so.
 
-### 2.5 Installer (`scripts/install.sh`, `scripts/uninstall.sh`)
-- Lists profiles from `profiles.ini` and asks which one to use (the default-release profile is preselected), or takes a profile path as an argument.
+### 2.4.1 Right-click menus
+- `#contentAreaContextMenu`, `#tabContextMenu` and their submenus are glass cards in Spotlight's family: 12 px radius,
+  translucent tint over the macOS menu vibrancy (a nearly opaque card with a shadow elsewhere), hairline border, 13 px
+  system font, 8 px item radius. The active item is a soft tint of the add-on's accent (`--lwt-tab-line-color`, falling
+  back to `--uf-accent`) with a thin ring; accelerator text dimmed, disabled items faded, a thin chevron for submenus.
+- Rarely used items are hidden in groups, each restored by a boolean pref through `@media -moz-pref(…)` (applies live):
+
+| Pref | Hidden IDs |
+|---|---|
+| `ultrafox.menu.ai` | `context-ask-chat`, `context-create-aitab`, `context-openlinksmartwindow`, `context-previewlink`, `context-visual-search`, `context-use-mini-window`, `context-translate-selection`, `context-turn-on-highlight-menu` |
+| `ultrafox.menu.send` | `context-sendpagetodevice`, `context-sendlinktodevice`, `context-sendimage`, `context-sendvideo`, `context-sendaudio` |
+| `ultrafox.menu.keyboard` | `context-navigation` (Windows/Linux), `context-back`, `context-forward`, `context-reload`, `context-stop`, `context-bookmarkpage`, `context-savepage`, `context-take-screenshot`, `context-undo`, `context-redo`, `context-cut`, `context-copy`, `context-paste`, `context-paste-no-formatting`, `context-delete`, `context-selectall`, `context-print-selection` |
+| `ultrafox.menu.page` | `context-viewpartialsource-selection`, `context-viewimageinfo`, `context-viewimagedesc`, `context-setDesktopBackground`, `context-bidi-text-direction-toggle`, `context-bidi-page-direction-toggle`, `frame`, `context-media-playbackrate`, `context-media-loop`, `context-media-hidecontrols`, `context-media-showcontrols`, `context-media-eme-learnmore`, `context-copy-link-to-highlight`, `context-copy-clean-link-to-highlight` |
+| `ultrafox.menu.links` | `context-openlinkincurrent`, `context-openlinkincontainertab`, `context-openlinkinusercontext-menu`, `context-openlink`, `context-openlinkprivate`, `context-savelink`, `context-stripOnShareLink` |
+| `ultrafox.menu.tabs` | `context_askChat`, `context_askChatSummarize`, `context_createAITab`, `context_bookmarkTab`, `context_bookmarkSelectedTabs`, `context_moveTabOptions`, `context_reopenInContainer`, `context_selectAllTabs`, `context_shareSelectedTabs`, `.share-tab-url-item` (macOS Share), `context_sendTabToDevice`, `context_closeDuplicateTabs`, `context_undoCloseTab` |
+
+- Separators: Firefox's `showHideSeparators` only sees the `hidden` attribute, so CSS-hidden items would strand
+  separators. Each separator whose group (the items back to the previous separator) can be emptied by our hiding is
+  hidden explicitly, under the same prefs, and the last one is hidden when nothing visible follows (add-on items count).
+  Checked in a real Firefox 161 for a plain page, link, selection, image, linked image, text and password fields,
+  video and the tab menu (plus multi-selected, grouped and split-view tabs), with an add-on item, for all 64
+  combinations of the prefs: no leading, trailing
+  or doubled separator.
+- The add-on can't set prefs; *Settings → Right-click menus* lists each group with its pref and a Copy button.
+
+### 2.4.2 Split view
+Firefox 161's native split view (`browser.tabs.splitView.enabled`): the two panes are page cards with `--uf-gap`
+between them, the active pane has a thin accent ring, the splitter shows a small grip on hover, and the pair of
+tabs is one chip in the bottom strip.
+
+### 2.5 Installer (`scripts/install.sh`, `scripts/uninstall.sh`; Windows: `scripts/install.ps1`, `scripts/uninstall.ps1`)
+- Lists profiles from `profiles.ini` and asks which one to use (the default-release profile is preselected; on Windows
+  the profile in the `[Install…]` section, i.e. the one Firefox starts with), or takes a profile path as an argument.
+- Windows: `irm …/scripts/install.ps1 | iex` (Windows PowerShell 5.1 or PowerShell 7); profiles from
+  `%APPDATA%\Mozilla\Firefox\profiles.ini`. Piped like that it downloads the theme zip from the latest release,
+  which contains `theme/` and `scripts/`.
   If Firefox is running, it warns that the changes apply after a restart.
 - **Never overwrites anything:** it backs up an existing `chrome/` to `chrome.bak-<timestamp>`, and adds
   its prefs to `user.js` inside `// >>> ultrafox` … `// <<< ultrafox` markers, so running it again is safe.
@@ -218,7 +255,8 @@ import and backup (a JSON snapshot), a note about the shortcut, and the one-line
   startup and on settings changes; open UltraFox pages report OS light/dark switches, since an event page can't watch
   them. Off → `theme.reset()`.
 - The userChrome.css theme can't ship through AMO. Home shows a dismissible "Finish the look" card with
-  `curl -fsSL …/scripts/install.sh | bash`; piped like that, the installer downloads the theme from the latest release,
+  `curl -fsSL …/scripts/install.sh | bash`, or on Windows (`runtime.getPlatformInfo().os === 'win'`)
+  `irm …/scripts/install.ps1 | iex`; Settings shows the same command; piped like that, the installer downloads the theme from the latest release,
   defaults to the main profile, and offers to restart Firefox (macOS).
 
 ## 7. Repository and release
@@ -226,7 +264,7 @@ import and backup (a JSON snapshot), a note about the shortcut, and the one-line
 ```
 extension/   manifest.json, background.js, home/, spotlight/, options/, lib/, icons/
 theme/       userChrome.css, user.js
-scripts/     install.sh, uninstall.sh
+scripts/     install.sh, uninstall.sh, install.ps1, uninstall.ps1
 tests/       unit/*.test.mjs (node --test), e2e/ (Marionette scenario on a real Firefox), fixtures/
 docs/        SPEC.md, screenshots/
 ```
