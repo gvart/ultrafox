@@ -198,6 +198,9 @@ A glass dashboard over a wallpaper (gradient presets or the user's own image):
 
 ### 4.2 Notes
 - **Model:** `Note { id, title, body (markdown), created, updated }`, stored at `storage.local` key `note:<id>`.
+  Key `noteIndex` lists every note id, so listing notes doesn't read the whole storage area (site icons, archive, feed
+  caches). `lib/store.js` writes it with each note; the background repairs it from `storage.onChanged` for note keys written
+  any other way (backup restore). Without it, the next listing scans once and writes it.
   Titles are unique (case-insensitive). Renaming a note rewrites the `[[Old]]` links that point to it.
 - **Editor:** plain textarea in *Edit* mode, rendered markdown in *Read* mode (toggle with ⌘E).
   Typing `[[` opens a suggestion list of notes and bookmarks. Autosaves after 500 ms of inactivity.
@@ -228,7 +231,8 @@ A glass dashboard over a wallpaper (gradient presets or the user's own image):
 - **Site icons ("ask each site", `lib/favicons.js`).** Each http(s) bookmark shows its coloured letter at once; over it,
   an `<img loading="lazy" referrerpolicy="no-referrer">` loads, in order: the icon an open tab last showed for that host
   (the background remembers `favIconUrl` from `tabs.onUpdated`, not in private windows, in `storage.local` key `favicons`
-  → `{ [host]: { icon, t } }`, 500 hosts, least recently seen dropped, `data:` icons over 32 KB skipped), then
+  → `{ [host]: { icon, t } }`, at most 500 hosts and ~1 MB, least recently seen dropped, `data:` icons over 4 KB skipped,
+  since the home page reads it on every new tab), then
   `<origin>/favicon.ico`. If neither loads (or it is a 1×1 image), the letter stays; failed icons aren't asked again in the
   same page. No third-party favicon service is used, and nothing is requested for non-http(s) bookmarks.
 
