@@ -136,3 +136,72 @@ test('workspaces: a closed tab Firefox still lists does not break switching (eve
   assert.deepEqual(shown(tabs), [1, 2, 3]);
   assert.ok(tabs[0].active || tabs[1].active, 'a live tab of A is active');
 });
+
+// ── ⌘T in a workspace with its own container, then ⌥1 before the throwaway tab has been swapped ──
+test('workspaces: a switch made while a new tab is being reopened in its container sticks', async () => {
+  const HOME = 'moz-extension://uf/home/home.html';
+  const store = { workspaces: { list: [{ id: 'a', name: 'A', icon: '' }, { id: 'b', name: 'B', icon: '', cookieStoreId: 'firefox-container-1' }], active: 'b' } };
+  const tabs = [
+    { id: 1, windowId: 1, index: 0, hidden: true, active: false, lastAccessed: 1, cookieStoreId: 'firefox-default', url: 'https://a.test/' },
+    { id: 2, windowId: 1, index: 1, hidden: false, active: false, lastAccessed: 2, cookieStoreId: 'firefox-container-1', url: HOME },
+  ];
+  const values = new Map([[1, 'a'], [2, 'b']]);
+  const live = (id) => { const t = tabs.find((x) => x.id === id); if (!t) throw new Error(`Invalid tab ID: ${id}`); return t; };
+  let ws;
+  // Firefox fires onActivated for every tab that becomes the selected one
+  const select = (t) => { for (const x of tabs) x.active = x === t; t.lastAccessed = Date.now(); setTimeout(() => ws.onTabActivated({ tabId: t.id })); };
+  let releaseCreate;
+  const createGate = new Promise((r) => { releaseCreate = r; });
+  let nextId = 100;
+  globalThis.browser = {
+    runtime: { getURL: (p) => `moz-extension://uf/${p}` },
+    storage: { local: { get: async (k) => ({ [k]: store[k] }), set: async (o) => { Object.assign(store, o); } } },
+    contextualIdentities: { get: async (id) => ({ cookieStoreId: id }) },
+    sessions: {
+      getTabValue: async (id) => { live(id); return values.get(id); },
+      setTabValue: async (id, _k, v) => { live(id); values.set(id, v); },
+    },
+    tabs: {
+      onUpdated: { addListener() {}, removeListener() {} },
+      onRemoved: { addListener() {}, removeListener() {} },
+      query: async () => tabs.map((t) => ({ ...t })),
+      get: async (id) => ({ ...live(id), status: 'complete' }),
+      show: async (ids) => { for (const t of ids.map(live)) t.hidden = false; },
+      hide: async (ids) => { for (const t of ids.map(live)) if (!t.active) t.hidden = true; return ids; },
+      update: async (id, { active }) => { const t = live(id); if (active) select(t); return { ...t }; },
+      remove: async (id) => { tabs.splice(tabs.indexOf(live(id)), 1); },
+      create: async ({ windowId, index, active, url, cookieStoreId }) => {
+        await createGate; // Firefox is slow to open the tab: the user presses ⌥1 meanwhile
+        const t = { id: nextId++, windowId, index, hidden: false, lastAccessed: 0, cookieStoreId, url: url || HOME };
+        tabs.push(t);
+        if (active) select(t);
+        return { ...t };
+      },
+    },
+    windows: { getAll: async () => [{ id: 1, tabs: tabs.map((t) => ({ ...t })) }] },
+    action: { setTitle: async () => {}, setIcon: async () => {} },
+  };
+  ws = await freshModule();
+  await ws.tabWorkspaces();
+  // ⌘T: a new tab in Firefox's default container, the one looked at, first blank, then UltraFox Home
+  const blank = { id: 3, windowId: 1, index: 2, hidden: false, active: false, lastAccessed: 3, cookieStoreId: 'firefox-default', url: 'about:blank' };
+  tabs.push(blank);
+  for (const t of tabs) t.active = t === blank;
+  await ws.onTabCreated({ ...blank });
+  blank.url = HOME;
+  const swap = ws.onTabUpdated(3, { url: HOME }, { ...blank });
+  await new Promise((r) => setTimeout(r, 10)); // the swap is under way, waiting for Firefox to open the new tab
+  const toA = ws.switchTo('a'); // ⌥1
+  await new Promise((r) => setTimeout(r, 10));
+  releaseCreate();
+  await Promise.all([swap, toA]);
+  await new Promise((r) => setTimeout(r, 20)); // Firefox's onActivated for the new tab, and whatever it sets off
+  await ws.applyStored(); // runs after anything still queued, and changes nothing by itself
+  const reopened = tabs.find((t) => t.id >= 100);
+  assert.equal(store.workspaces.active, 'a', 'still in A');
+  assert.equal(values.get(reopened?.id), 'b', 'the new tab belongs to B');
+  assert.equal(reopened.cookieStoreId, 'firefox-container-1');
+  assert.ok(reopened.hidden, "B's new tab is hidden in A");
+  assert.ok(!tabs.some((t) => t.id === 3), 'the throwaway tab is closed');
+  assert.deepEqual(shown(tabs), [1]);
+});

@@ -145,19 +145,25 @@ function settled(tabId) {
 /**
  * Replace `tab` by the same page in container `store`, in the same place (index, tab group, visibility), then close it.
  * Tabs that aren't the one being looked at come back unloaded (discarded), so reopening a workspace doesn't load every tab.
+ * `queued`: the caller already runs in the switching queue (see serial); otherwise opening the new tab joins it.
  */
-async function reopenIn(tab, ws, store, url) {
+async function reopenIn(tab, ws, store, url, queued = true) {
   if (reopening.has(tab.id)) return null;
   reopening.add(tab.id);
   try {
-    const { active } = await getState();
-    const props = { windowId: tab.windowId, index: tab.index, cookieStoreId: store, active: !!tab.active && ws === active };
-    if (tab.pinned) props.pinned = true;
-    if (url) {
-      props.url = url;
-      if (!props.active && !tab.pinned) Object.assign(props, { discarded: true, title: tab.title || url });
-    }
-    const t = await createIn(ws, props);
+    // Opening the new tab must not interleave with a switch (⌥1 pressed while ⌘T's tab is being swapped): made active in
+    // a workspace that is no longer shown, it would switch right back there.
+    const open = async () => {
+      const { active } = await getState();
+      const props = { windowId: tab.windowId, index: tab.index, cookieStoreId: store, active: !!tab.active && ws === active };
+      if (tab.pinned) props.pinned = true;
+      if (url) {
+        props.url = url;
+        if (!props.active && !tab.pinned) Object.assign(props, { discarded: true, title: tab.title || url });
+      }
+      return createIn(ws, props);
+    };
+    const t = await (queued ? open() : serial(open));
     // An address typed into the old new-tab page meanwhile is still loading there: let it settle, then carry it over.
     // (Hiding the old tab meanwhile would take the focus out of the address bar.)
     if (!url) {
@@ -165,19 +171,19 @@ async function reopenIn(tab, ws, store, url) {
       if (old && /^https?:/i.test(old.url)) await browser.tabs.update(t.id, { url: old.url }).catch(() => {});
     }
     if (tab.groupId != null && tab.groupId !== -1) await browser.tabs.group({ groupId: tab.groupId, tabIds: [t.id] }).catch(() => {});
-    if (ws !== active && !tab.pinned) await browser.tabs.hide([t.id]).catch(() => {});
+    if (ws !== (await getState()).active && !tab.pinned) await browser.tabs.hide([t.id]).catch(() => {});
     await browser.tabs.remove(tab.id).catch(() => {});
     return t;
   } catch { return null; } finally { reopening.delete(tab.id); }
 }
 
 /** Reopen the tab in its workspace's container if it isn't in it (and is a page that can move). Returns the new tab. */
-async function fixContainer(tab, ws) {
+async function fixContainer(tab, ws, queued = true) {
   const w = (await getState()).list.find((x) => x.id === ws);
   if (!isContained(w)) return null;
   const store = await liveStore(w);
   const plan = store && strayPlan(tab, store, homeUrl());
-  return plan ? reopenIn(tab, ws, store, plan.url) : null;
+  return plan ? reopenIn(tab, ws, store, plan.url, queued) : null;
 }
 
 /** New tabs join the active workspace; tabs opened from a tab inherit its workspace; restored tabs keep theirs. */
@@ -202,7 +208,7 @@ async function tabCreated(tab) {
   // container on); ⌘T, + and links from other apps aren't. Those start as about:blank, so their first URL decides.
   if (!isContained(list.find((w) => w.id === ws))) return;
   if (!tab.url || tab.url === 'about:blank') fresh.add(tab.id);
-  else await fixContainer(tab, ws);
+  else await fixContainer(tab, ws, false);
 }
 
 /** A fresh tab's first URL: reopen it in its workspace's container with that URL. Later navigations are left alone. */
@@ -211,7 +217,7 @@ export async function onTabUpdated(tabId, change, tab) {
   await creating.get(tabId);
   if (!fresh.delete(tabId)) return;
   const ws = (await tabWorkspaces()).get(tabId);
-  if (ws) await fixContainer(tab, ws);
+  if (ws) await fixContainer(tab, ws, false);
 }
 
 export function onTabRemoved(tabId) {
