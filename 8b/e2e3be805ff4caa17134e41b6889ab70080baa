@@ -1,0 +1,19 @@
+extension/lib/workspaces.js
+  s_e513e924d7e74b::t_4e2f05cdf69bd0 127-142
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "8be2e3be805ff4caa17134e41b6889ab70080baa",
+  "prompts": {},
+  "sessions": {
+    "s_e513e924d7e74b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "823737ca-5ae9-4c64-9cb8-b219834acd80",
+        "model": "unknown"
+      },
+      "human_author": "Vladlen Gladis <vladlen.gladis@deliveryhero.com>"
+    }
+  }
+}
