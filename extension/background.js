@@ -394,6 +394,7 @@ browser.runtime.onMessage.addListener((msg) => {
     case 'ws:set-container': return ws.setContainer(msg.id, msg.choice);
     case 'ws:delete-preview': return ws.deletePreview(msg.id);
     case 'ws:delete': return ws.deleteWorkspace(msg.id, { dropContainer: !!msg.dropContainer });
+    case 'ws:menus': return rebuildWorkspaceMenus().then(() => true); // e.g. a radio item left checked after Cancel
   }
   return undefined;
 });
@@ -549,8 +550,9 @@ browser.contextualIdentities.onUpdated.addListener(rebuildWorkspaceMenus);
  * current workspace. Both calls happen right away: Firefox opens the popup only while handling the user's click.
  */
 function popupIntent(intent) {
-  browser.storage.session.set({ wsIntent: intent });
-  return browser.action.openPopup().catch(() => {});
+  browser.storage.session.set({ wsIntent: { ...intent, at: Date.now() } });
+  // If it doesn't open, drop the intent, so a later ordinary open doesn't act on it (the popup also ignores old ones).
+  return browser.action.openPopup().catch(() => browser.storage.session.remove('wsIntent'));
 }
 
 async function onWorkspaceMenu(info, tab) {

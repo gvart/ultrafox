@@ -88,16 +88,38 @@ check('creating "Work" makes a container named Work', isinstance(c, dict) and c[
 home = ws_by('Home')
 check('Home and the pre-existing workspace stay without a container', home['container'] is None and ws_by('Old')['container'] is None, [home, ws_by('Old')])
 FOCUS = "return [gURLBar.focused, gBrowser.selectedTab.getAttribute('usercontextid') || '0']"
-cmd('t'); control = chrome(FOCUS); chrome("gBrowser.removeTab(gBrowser.selectedTab)"); time.sleep(0.8)  # ⌘T in Home, for comparison
+for _ in range(2): cmd('t'); chrome("gBrowser.removeTab(gBrowser.selectedTab)"); time.sleep(0.8)  # warm-up ⌘T in Home
 alt('3')
 v = visible()
 check('switching to Work opens its first tab in Work\'s container', len(v) == 1 and v[0][1] == WORK.split('-')[-1], v)
-cmd('t')
+m.ctx('chrome'); m.keys('', 't'); t0 = time.time()
+swap = None
+for _ in range(60):
+    if chrome("return gBrowser.selectedTab.getAttribute('usercontextid')") == WORK.split('-')[-1]: swap = time.time() - t0; break
+    time.sleep(0.05)
+time.sleep(1)
+print(f'     (⌘T → tab in Work\'s container after ~{int((swap or 0) * 1000)} ms, incl. Marionette polling)')
 v = visible()
-check('⌘T in Work: the new tab is in Work\'s container', len(v) == 2 and all(u == WORK.split('-')[-1] for _, u in v), v)
+check('⌘T in Work: the new tab is in Work\'s container', swap is not None and len(v) == 2 and all(u == WORK.split('-')[-1] for _, u in v), v)
 f = chrome(FOCUS)
-check('…and the address bar has the focus, as after ⌘T in Home', f == [True, WORK.split('-')[-1]] or (f[0] == control[0] and f[1] == WORK.split('-')[-1]), [control, f])
-chrome("gBrowser.removeTab(gBrowser.selectedTab)"); time.sleep(0.8)
+check('…and the address bar has the focus', f == [True, WORK.split('-')[-1]], f)
+# UltraFox Home in Work's container shows the same notes (they live in the add-on's storage, not the container's)
+bx("await browser.storage.local.set({'note:cnt1': {id:'cnt1', title:'Container check note', body:'x', created:Date.now(), updated:Date.now()}}); return 1")
+cmd('t', 2.5)
+m.ctx('content')
+seen = None
+for h in handles():
+    m.cmd("WebDriver:SwitchToWindow", {"handle": h, "focus": False})
+    try:
+        if m.js("return location.href").endswith('home/home.html') and m.js("return document.visibilityState") == 'visible':
+            seen = m.js("return document.body.innerText.includes('Container check note')"); break
+    except RuntimeError: pass
+check('UltraFox Home in Work\'s container lists the same notes', seen is True, seen)
+for _ in range(2): chrome("gBrowser.removeTab(gBrowser.selectedTab)"); time.sleep(0.8)
+bx("await browser.storage.local.remove('note:cnt1'); return 1")
+# ⌘T and typing an address at once, before the swap (awake here; again below with the event page unloaded)
+m.ctx('chrome'); m.keys('', 't'); chrome("gURLBar.focus(); gURLBar.value=arguments[0]; gURLBar.handleCommand()", [SITE + '/fast1']); time.sleep(2.5)
+check('⌘T and an address typed at once still load in Work\'s container', tab_store(SITE + '/fast1') == WORK, tab_store(SITE + '/fast1'))
 
 # ── the goal: a login in Work isn't seen in Home ──
 type_url(SITE + '/w1')
@@ -165,6 +187,9 @@ cmd('t')
 v = visible()
 check('after the event page was unloaded, ⌘T in Work still opens in Work\'s container', v[-1][1] == WORK.split('-')[-1] and all(u == WORK.split('-')[-1] for _, u in v), v)
 chrome("gBrowser.removeTab(gBrowser.selectedTab)"); time.sleep(0.5)
+check('precondition: the event page is stopped again', stop_background() == 'stopped')
+m.ctx('chrome'); m.keys('', 't'); chrome("gURLBar.focus(); gURLBar.value=arguments[0]; gURLBar.handleCommand()", [SITE + '/fast2']); time.sleep(3)
+check('…and ⌘T plus an address typed at once, with the event page unloaded', tab_store(SITE + '/fast2') == WORK and 'uf=work' in cookie('/fast2'), [tab_store(SITE + '/fast2'), cookie('/fast2')])
 
 # ── the pre-existing workspace stays as it was until the one-click button ──
 alt('2')
@@ -249,7 +274,7 @@ def menu_labels(popup_id):
     return chrome(f"return [...document.getElementById('{popup_id}').querySelectorAll('[id*=\"-menuitem-_ws-\"]')].map(i=>i.getAttribute('label'))")
 def activate(item_suffix):
     """Open the item's submenu, then choose the item, as a click would."""
-    chrome(f"""const i=document.querySelector('[id$="-menuitem-_{item_suffix}"]'); i.closest('menupopup').parentNode.openMenu(true);""")
+    chrome(f"""const i=document.querySelector('[id$="-menuitem-_{item_suffix}"]'); const p=i.closest('menupopup').parentNode; if (p.localName === 'menu') p.openMenu(true);""")
     time.sleep(0.8)
     chrome(f"""const i=document.querySelector('[id$="-menuitem-_{item_suffix}"]'); i.closest('menupopup').activateItem(i);""")
     time.sleep(2)
@@ -266,6 +291,40 @@ check('the workspace button\'s right-click menu lists its commands', st == 'open
 activate(f"ws-switch:{work['id']}")
 chrome("for (const p of document.querySelectorAll('menupopup[open]')) p.hidePopup()")
 check('…and "Switch to → Work" switches', ws_list()['active'] == work['id'])
+
+# Rename, delete and logins from that menu open the real popup, which asks; nothing happens from the menu alone.
+def popup_js(code):
+    """Run `code` in the open action popup (a frame script; Marionette can't switch into the popup's browser)."""
+    return chrome_async("""const b=document.querySelector('.webextension-popup-browser'); if (!b) return done('no popup');
+      const mm=b.messageManager, name='uf-test-'+Math.random();
+      mm.addMessageListener(name, function l(msg){ mm.removeMessageListener(name,l); done(msg.data); });
+      mm.loadFrameScript('data:,'+encodeURIComponent('(function(){let r; try { r=(function(){'+arguments[0]+'}).call(content); } catch(e){ r="ERR "+e; } sendAsyncMessage('+JSON.stringify(name)+', String(r)); })()'), false);
+      setTimeout(()=>done('timeout'), 3000);""", [code])
+def chrome_async(code, args=None):
+    m.ctx('chrome'); return m.js("const done=arguments[arguments.length-1];" + code, args or [], async_=True)
+def close_panels(): chrome("for (const p of document.querySelectorAll('panel[panelopen=true], menupopup[open]')) p.hidePopup()"); time.sleep(0.5)
+def menu_intent(item):
+    close_panels()
+    open_menu(f"document.getElementById('{BTN}')", 'toolbar-context-menu')
+    activate(item)
+    for _ in range(20):
+        if chrome("return !!document.querySelector('.webextension-popup-browser')"): break
+        time.sleep(0.25)
+    time.sleep(1)
+    return popup_js("const a=content.document.activeElement; const c=content.document.querySelector('.confirm'); return JSON.stringify([a && a.className, a && a.value || a && a.textContent, c && c.querySelector('p').textContent])")
+r = menu_intent('ws-rename')
+check('"Rename Work…" opens the popup with the name selected', '"name","Work"' in r, r)
+close_panels()
+n_ws = len(ws_list()['list'])
+r = menu_intent('ws-delete')
+check('"Delete Work…" opens the popup with a confirmation, Cancel focused', '"Cancel"' in r and 'Delete Work?' in r, r)
+popup_js("content.document.querySelector('.confirm .btn').click(); return 1"); time.sleep(0.5); close_panels()
+check('…Cancel deletes nothing', len(ws_list()['list']) == n_ws)
+alt('1')
+r = menu_intent('ws-logins:own')
+check('"Logins → Give this workspace its own logins" on Home asks first, counting the tabs', 'Reopens' in r and 'Home’s own container' in r, r)
+popup_js("content.document.querySelector('.confirm .btn').click(); return 1"); time.sleep(0.5); close_panels()
+check('…Cancel leaves Home without a container', ws_by('Home')['container'] is None)
 
 # ── settings: the Tabs section ──
 bx("location.reload(); return 1"); time.sleep(1.5)

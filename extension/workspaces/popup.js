@@ -154,16 +154,18 @@ async function changeContainer(w, choice) {
   render();
 }
 
-async function remove(w) {
+/** Delete `w`. Asks first when tabs would reopen or its container could go too, and always when `ask` (from the menu). */
+async function remove(w, ask = false) {
   const p = await send({ type: 'ws:delete-preview', id: w.id });
   if (!p) return;
   let drop = false;
-  if (p.reopen || p.container) {
-    const text = `Its tabs move to ${p.to}.` + (p.reopen ? ` ${plural(p.reopen, 'tab')} reopen in its container — signed out on those sites.` : '');
-    drop = await confirmBox(w, { text, ok: 'Delete', check: p.container ? 'Also delete its logins (cookies)' : null });
-    if (drop === null) return;
+  if (ask || p.reopen || p.container) {
+    const text = `Delete ${w.name}? Its tabs move to ${p.to}.` + (p.reopen ? ` ${plural(p.reopen, 'tab')} reopen in its container — signed out on those sites.` : '');
+    const ok = await confirmBox(w, { text, ok: 'Delete', check: p.container ? 'Also delete its logins (cookies)' : null });
+    if (ok === null) return;
+    drop = p.container ? ok : false;
   }
-  await send({ type: 'ws:delete', id: w.id, dropContainer: !!drop });
+  await send({ type: 'ws:delete', id: w.id, dropContainer: drop });
   render();
 }
 
@@ -196,21 +198,22 @@ document.getElementById('new').addEventListener('click', async () => {
   render(w.id);
 });
 
-// From the button's right-click menu: rename, delete or change the logins of the current workspace.
+// From the button's right-click menu: rename, delete or change the logins of the current workspace. Only an intent
+// from the last few seconds counts: one the popup didn't open for must not act on a later, ordinary open.
 async function runIntent() {
   const { wsIntent: intent } = await browser.storage.session.get('wsIntent');
-  if (!intent) return render();
-  await browser.storage.session.remove('wsIntent');
+  if (intent) await browser.storage.session.remove('wsIntent');
+  if (!intent || Date.now() - (intent.at || 0) > 5000) return render();
   editing = true;
   await render();
   const w = data.list.find((x) => x.id === data.active);
   if (intent.action === 'rename') $list.querySelector(`[data-id="${w.id}"] .name`)?.select();
-  if (intent.action === 'delete') remove(w);
-  if (intent.action === 'container') {
-    if (intent.choice === 'own' && w.container?.own) return;
+  if (intent.action === 'delete') await remove(w, true);
+  if (intent.action === 'container' && !(intent.choice === 'own' && w.container?.own)) {
     const { reopen } = await send({ type: 'ws:container-preview', id: w.id, choice: intent.choice });
     await changeContainer(w, intent.choice);
     if (!reopen) window.close();
   }
+  send({ type: 'ws:menus' }); // the menu ticked its radio item already; after Cancel it must show the real choice again
 }
 runIntent();

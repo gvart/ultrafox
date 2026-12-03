@@ -331,6 +331,8 @@ import and backup (a JSON snapshot), a note about the shortcut, and the one-line
     new tab page / UltraFox Home and `about:blank`; never pinned or private tabs or privileged pages. New tabs start as
     `about:blank`, so the first URL decides (§1): ⌘T, + and typed addresses reopen as a new tab page at once, a link from
     another app with its URL (its first request has already gone out in the default container: there is no `webRequest`).
+    The swap takes tens of milliseconds; the old new-tab page stays until it has finished loading, so an address submitted
+    there before the swap is carried over (it loads once in the default container), and the address bar keeps the focus.
     Tabs opened from a contained tab inherit its container in Firefox and are left alone. Later navigations never reopen a tab.
     Tabs UltraFox opens itself (a workspace's first tab, restores) are created in the right container directly.
     Uncontained workspaces accept tabs in any container.

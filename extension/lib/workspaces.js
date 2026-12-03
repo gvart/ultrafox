@@ -124,6 +124,16 @@ async function createIn(ws, props) {
   } finally { ownCreates.delete(p); }
 }
 
+/** The tab once it has stopped loading (at most ~1.5 s), or null if it's gone. */
+async function settled(tabId) {
+  for (let i = 0; i < 15; i++) {
+    const t = await browser.tabs.get(tabId).catch(() => null);
+    if (!t || t.status === 'complete') return t;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return browser.tabs.get(tabId).catch(() => null);
+}
+
 /**
  * Replace `tab` by the same page in container `store`, in the same place (index, tab group, visibility), then close it.
  * Tabs that aren't the one being looked at come back unloaded (discarded), so reopening a workspace doesn't load every tab.
@@ -140,6 +150,12 @@ async function reopenIn(tab, ws, store, url) {
       if (!props.active && !tab.pinned) Object.assign(props, { discarded: true, title: tab.title || url });
     }
     const t = await createIn(ws, props);
+    // An address typed into the old new-tab page meanwhile is still loading there: let it settle, then carry it over.
+    // (Hiding the old tab meanwhile would take the focus out of the address bar.)
+    if (!url) {
+      const old = await settled(tab.id);
+      if (old && /^https?:/i.test(old.url)) await browser.tabs.update(t.id, { url: old.url }).catch(() => {});
+    }
     if (tab.groupId != null && tab.groupId !== -1) await browser.tabs.group({ groupId: tab.groupId, tabIds: [t.id] }).catch(() => {});
     if (ws !== active && !tab.pinned) await browser.tabs.hide([t.id]).catch(() => {});
     await browser.tabs.remove(tab.id).catch(() => {});
@@ -319,20 +335,28 @@ async function ownContainerFor(w, list) {
  *   'share' — the same container as workspace `from` (none, if that one has none): signing in or out applies to both;
  *   'copy'  — its own new container with a one-time copy of `from`'s cookies (needs the optional host permissions).
  */
-export const createWorkspace = ({ name, icon, logins = 'fresh', from } = {}) => serial(async () => {
-  const s = await getState();
-  const w = { id: newId(), name: name?.trim().slice(0, 40) || nextName(s.list), icon: icon?.trim().slice(0, 8) || '' };
-  const src = s.list.find((x) => x.id === from);
+export async function createWorkspace({ name, icon, logins = 'fresh', from } = {}) {
+  const { list } = await getState();
+  const w = { id: newId(), name: name?.trim().slice(0, 40) || nextName(list), icon: icon?.trim().slice(0, 8) || '' };
+  const src = list.find((x) => x.id === from);
+  // The container (and a copy of many cookies) is made outside the queue, so switching isn't held up meanwhile.
   if (logins === 'share') {
     const store = src && await liveStore(src);
     if (store) w.cookieStoreId = store;
   } else {
-    Object.assign(w, await ownContainerFor(w, s.list));
+    Object.assign(w, await ownContainerFor(w, list));
     if (logins === 'copy' && w.cookieStoreId) await copyCookies((src && await liveStore(src)) || DEFAULT_STORE, w.cookieStoreId);
   }
-  await saveState({ ...s, list: [...s.list, w] });
-  return w;
-});
+  return serial(async () => {
+    const s = await getState();
+    if (!name?.trim() && s.list.some((x) => x.name === w.name)) { // another one was created meanwhile
+      w.name = nextName(s.list);
+      if (w.ownContainer) await browser.contextualIdentities.update(w.cookieStoreId, { name: w.name }).catch(() => {});
+    }
+    await saveState({ ...s, list: [...s.list, w] });
+    return w;
+  });
+}
 
 /** A new, empty workspace named after `id` ("Work copy"); its logins start as `logins` says, relative to `id`. */
 export async function duplicateWorkspace(id, logins = 'fresh') {

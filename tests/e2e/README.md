@@ -28,10 +28,11 @@ python3 tests/e2e/tabs.py /tmp/ultrafox-tabs [dark]
 ```
 
 `containers.py` checks per-workspace logins with a small page server of its own (`127.0.0.1:$UF_HTTP`, default 8834): a new
-workspace gets a container; ⌘T, a typed address, a link from another app and a tab moved with *Move tab to …* land in it; a cookie
+workspace gets a container; ⌘T (also with an address typed at once), a typed address, a link from another app and a tab moved with *Move tab to …* land in it; a cookie
 set in Work is seen by another Work tab but not by Home (`document.cookie`); links from Work tabs, archive + restore, rename, the
 unloaded event page, a workspace stored before containers and its one-click *Give this workspace its own logins*, copied and shared
-logins (through the popup, accepting Firefox's permission prompt), deleting with the container, and the tab / button right-click menus.
+logins (through the popup, accepting Firefox's permission prompt), deleting with the container, UltraFox Home showing the same notes
+in a container, and the tab / button right-click menus (rename, delete and logins there open the real popup, which asks first).
 Firefox's menus aren't part of window screenshots, so the menus are checked through their items only:
 ```sh
 UF_PORT=2834 UF_PROFILE=ultrafox-e2e-containers python3 tests/e2e/containers.py /tmp/ultrafox-containers [dark]
