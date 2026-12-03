@@ -8,6 +8,7 @@ import { browserTheme } from './lib/browser-theme.js';
 import * as ws from './lib/workspaces.js';
 import * as archive from './lib/archive.js';
 import { ALL_HOSTS } from './lib/containers.js';
+import { rememberTabIcon } from './lib/favicons.js';
 import { DEFAULT_SETTINGS } from './lib/store.js';
 
 const HOME_URL = browser.runtime.getURL('home/home.html');
@@ -578,3 +579,6 @@ async function onWorkspaceMenu(info, tab) {
   }
 }
 browser.menus.onClicked.addListener(onWorkspaceMenu);
+
+// ───────────── Site icons for the home page's bookmarks (lib/favicons.js) ─────────────
+browser.tabs.onUpdated.addListener(rememberTabIcon, { properties: ['favIconUrl'] });
