@@ -5,6 +5,9 @@ import { safeHref, hostOf, findMeetingLink } from './lib/url.js';
 import { getSettings, listNotes, flatBookmarks, getFeedCache } from './lib/store.js';
 import { toPlainText } from './lib/markdown.js';
 import { browserTheme } from './lib/browser-theme.js';
+import * as ws from './lib/workspaces.js';
+import * as archive from './lib/archive.js';
+import { DEFAULT_SETTINGS } from './lib/store.js';
 
 const HOME_URL = browser.runtime.getURL('home/home.html');
 const SPOTLIGHT_URL = browser.runtime.getURL('spotlight/spotlight.html');
@@ -142,15 +145,19 @@ async function search(raw, originTabId, hasSelection) {
     want('history') && q.trim() ? historyItems(q.trim()) : [],
     want('event') && q.trim() ? eventItems() : [],
     want('action') ? [...ACTIONS, ...captureActions(hasSelection)] : [],
+    want('workspace') ? workspaceItems() : [],
+    want('action') ? workspaceActions(originTabId) : [],
+    want('archived') && (q.trim() || kinds) ? archivedItems() : [],
   ]);
   // The tab you're on is never a useful result.
   const items = sources.flat().filter((it) => (!kinds || kinds.includes(it.kind)) && !(it.kind === 'tab' && it.id === originTabId));
+  await markWorkspaces(items);
   if (!q.trim() && !kinds) {
     // Empty query: a short launcher in a fixed order — recent tabs, tab groups, recent notes, a few commands.
     const seen = new Set();
     const byRecent = (a, b) => (b.lastUsed || 0) - (a.lastUsed || 0);
     return [
-      ...items.filter((i) => i.kind === 'tab').sort(byRecent).filter((t) => !seen.has(t.url) && seen.add(t.url)).slice(0, 3),
+      ...items.filter((i) => i.kind === 'tab' && !i.otherWs).sort(byRecent).filter((t) => !seen.has(t.url) && seen.add(t.url)).slice(0, 3),
       ...items.filter((i) => i.kind === 'group').slice(0, 4),
       ...items.filter((i) => i.kind === 'note').sort(byRecent).slice(0, 2).map((it) => noteSnippet(it, '')),
       ...items.filter((i) => i.id === 'capture-selection'),
@@ -166,7 +173,7 @@ async function search(raw, originTabId, hasSelection) {
     const recentNotes = kinds ? [] : items.filter((i) => i.kind === 'note').sort((a, b) => b.lastUsed - a.lastUsed).slice(0, 2);
     pool = [...recent, ...recentNotes, ...items.filter((i) => i.kind === 'group' || i.kind === 'action' || (kinds && i.kind !== 'tab'))];
   }
-  const results = rankItems(q, pool, { limit: q.trim() ? 8 : 10 }).map((it) => noteSnippet(it, q.trim()));
+  const results = currentWorkspaceFirst(rankItems(q, pool, { limit: q.trim() ? 8 : 10 }).map((it) => noteSnippet(it, q.trim())));
   if (q.trim() && !kinds) results.push({ kind: 'web', id: 'web', title: `Search the web for “${q.trim()}”`, subtitle: 'Default search engine', query: q.trim() });
   return results;
 }
@@ -180,6 +187,8 @@ async function openHome(hash, tabId, newTab) {
 }
 
 async function openItem(item, { originTabId, newTab }) {
+  if (await openWorkspaceItem(item, originTabId)) return;
+  if (item.kind === 'archived') return archive.restoreArchived(item.id);
   switch (item.kind) {
     case 'tab':
       await browser.tabs.update(item.id, { active: true });
@@ -355,3 +364,116 @@ async function createCaptureMenu() {
 }
 browser.runtime.onInstalled.addListener(createCaptureMenu);
 browser.runtime.onStartup.addListener(createCaptureMenu);
+// ───────────── Workspaces (lib/workspaces.js) ─────────────
+// Listeners are registered at top level so the event page wakes for them.
+
+browser.tabs.onCreated.addListener(ws.onTabCreated);
+browser.tabs.onRemoved.addListener(ws.onTabRemoved);
+browser.tabs.onActivated.addListener(ws.onTabActivated);
+browser.windows.onRemoved.addListener(ws.onWindowRemoved);
+browser.runtime.onStartup.addListener(ws.applyStored);
+browser.runtime.onInstalled.addListener(ws.applyStored);
+
+browser.commands.onCommand.addListener((command) => {
+  const m = /^workspace-(\d)$/.exec(command);
+  if (m) ws.switchToIndex(Number(m[1]) - 1);
+});
+
+browser.runtime.onMessage.addListener((msg) => {
+  switch (msg?.type) {
+    case 'ws:list': return ws.listWorkspaces();
+    case 'ws:switch': return ws.switchTo(msg.id).then(() => true);
+    case 'ws:create': return ws.createWorkspace(msg);
+    case 'ws:update': return ws.updateWorkspace(msg.id, msg).then(() => true);
+    case 'ws:move': return ws.moveWorkspace(msg.id, msg.delta).then(() => true);
+    case 'ws:delete': return ws.deleteWorkspace(msg.id);
+  }
+  return undefined;
+});
+
+// Spotlight: a Workspaces section, tabs labelled with their workspace, and workspace commands.
+async function workspaceItems() {
+  const { list, active } = await ws.listWorkspaces();
+  return list.map((w, i) => ({
+    kind: 'workspace', id: w.id, title: w.name, icon: w.icon,
+    subtitle: [w.id === active ? 'Current workspace' : 'Workspace', `${w.tabs} tab${w.tabs === 1 ? '' : 's'}`, i < 9 ? `⌥${i + 1}` : ''].filter(Boolean).join(' · '),
+  }));
+}
+async function workspaceActions(originTabId) {
+  const { list, active } = await ws.getState();
+  const out = [{ kind: 'action', id: 'new-workspace', title: 'New workspace', subtitle: 'Start an empty set of tabs' }];
+  if (originTabId != null) {
+    for (const w of list) {
+      if (w.id !== active) out.push({ kind: 'action', id: 'move-tab-ws', ws: w.id, title: `Move tab to ${ws.wsLabel(w)}`, subtitle: 'Move the current tab to another workspace' });
+    }
+  }
+  return out;
+}
+/** Tag tabs and groups from other workspaces (`otherWs`) and name the workspace in their subtitle. */
+async function markWorkspaces(items) {
+  if (!items.some((it) => it.kind === 'tab' || it.kind === 'group')) return;
+  const [{ list, active }, map] = await Promise.all([ws.getState(), ws.tabWorkspaces()]);
+  const groupWs = new Map();
+  for (const t of await browser.tabs.query({})) if (t.groupId !== -1 && !groupWs.has(t.groupId)) groupWs.set(t.groupId, map.get(t.id));
+  for (const it of items) {
+    const id = it.kind === 'tab' ? map.get(it.id) : it.kind === 'group' ? groupWs.get(it.id) : null;
+    const w = id && id !== active && list.find((x) => x.id === id);
+    if (!w) continue;
+    it.ws = id;
+    it.otherWs = true;
+    it.subtitle = `${ws.wsLabel(w)} · ${it.subtitle}`;
+  }
+}
+/** Within the ranked results, the current workspace's tabs come before other workspaces' tabs. */
+function currentWorkspaceFirst(results) {
+  const at = results.flatMap((it, i) => (it.kind === 'tab' ? [i] : []));
+  const tabs = at.map((i) => results[i]).sort((a, b) => (a.otherWs ? 1 : 0) - (b.otherWs ? 1 : 0));
+  at.forEach((i, k) => { results[i] = tabs[k]; });
+  return results;
+}
+/** Opens workspace results; returns true when handled. A tab or group in another workspace switches there first. */
+async function openWorkspaceItem(item, originTabId) {
+  if (item.kind === 'workspace') { await ws.switchTo(item.id); return true; }
+  if ((item.kind === 'tab' || item.kind === 'group') && item.otherWs) await ws.switchTo(item.ws, item.kind === 'tab' ? item.id : undefined);
+  if (item.kind === 'action' && item.id === 'new-workspace') { const w = await ws.createWorkspace(); await ws.switchTo(w.id); return true; }
+  if (item.kind === 'action' && item.id === 'move-tab-ws' && originTabId != null) { await ws.moveTab(originTabId, item.ws); return true; }
+  return false;
+}
+
+// ───────────── Auto-archive (lib/archive.js) ─────────────
+
+const ARCHIVE_ALARM = 'archive-tabs';
+const scheduleArchive = (delayInMinutes = 15) => browser.alarms.create(ARCHIVE_ALARM, { delayInMinutes, periodInMinutes: 15 });
+browser.alarms.onAlarm.addListener((a) => { if (a.name === ARCHIVE_ALARM) archive.runArchive(); });
+browser.runtime.onStartup.addListener(() => { archive.markSessionStart(); scheduleArchive(); });
+browser.runtime.onInstalled.addListener(() => { archive.markSessionStart(); scheduleArchive(); });
+browser.storage.onChanged.addListener(({ settings }) => {
+  if (!settings?.newValue) return;
+  const [a, b] = [{ ...DEFAULT_SETTINGS, ...settings.oldValue }, { ...DEFAULT_SETTINGS, ...settings.newValue }];
+  // Turning it on or changing the idle time applies within seconds.
+  if (a.autoArchive !== b.autoArchive || a.archiveAfterHours !== b.archiveAfterHours) scheduleArchive(0.1);
+});
+
+browser.runtime.onMessage.addListener((msg) => {
+  switch (msg?.type) {
+    case 'archive:restore': return archive.restoreArchived(msg.id);
+    case 'archive:delete': return archive.deleteArchived(msg.id).then(() => true);
+  }
+  return undefined;
+});
+
+const archivedRel = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+async function archivedItems() {
+  const [list, { list: spaces }] = await Promise.all([archive.getArchive(), ws.getState()]);
+  const now = Date.now();
+  return list.map((e) => {
+    const ago = e.archivedAt - now;
+    const when = ago > -36e5 ? archivedRel.format(Math.round(ago / 6e4), 'minute')
+      : ago > -864e5 ? archivedRel.format(Math.round(ago / 36e5), 'hour') : archivedRel.format(Math.round(ago / 864e5), 'day');
+    const w = spaces.find((x) => x.id === e.workspace);
+    return {
+      kind: 'archived', id: e.id, title: e.title, url: e.url, favIconUrl: e.favIconUrl, lastUsed: e.archivedAt,
+      subtitle: [`Archived ${when}`, hostOf(e.url), ws.wsLabel(w)].filter(Boolean).join(' · '),
+    };
+  });
+}

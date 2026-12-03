@@ -487,3 +487,37 @@ tab-group .tab-group-line {
 }
 
 /* Tab context menus / group panels open upward naturally; nothing to do. */
+
+/* workspaces button */
+/* The add-on's workspace switcher in the bottom strip: one quiet pill with the workspace emoji and name. */
+#_b874cd06-da92-4e0a-b85a-b79c6f8bf33f_-browser-action {
+  padding: 0 !important;
+  margin-inline: 4px 2px !important;
+  border-radius: 9px !important;
+}
+#_b874cd06-da92-4e0a-b85a-b79c6f8bf33f_-browser-action :is(.toolbarbutton-badge-stack, .toolbarbutton-text) {
+  background: none !important;
+  box-shadow: none !important;
+}
+#_b874cd06-da92-4e0a-b85a-b79c6f8bf33f_-browser-action .toolbarbutton-badge-stack {
+  padding: 6px 4px 6px 8px !important;
+}
+#_b874cd06-da92-4e0a-b85a-b79c6f8bf33f_-browser-action .unified-extensions-item-action-button > .toolbarbutton-text {
+  display: flex !important;
+  align-items: center !important;
+  min-height: 0 !important;
+  padding: 0 10px 0 2px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: var(--uf-text) !important;
+}
+#_b874cd06-da92-4e0a-b85a-b79c6f8bf33f_-browser-action:hover {
+  background: color-mix(in srgb, var(--uf-text) 7%, transparent) !important;
+}
+#_b874cd06-da92-4e0a-b85a-b79c6f8bf33f_-browser-action:has([open]) {
+  background: color-mix(in srgb, var(--uf-text) 12%, transparent) !important;
+}
+/* A tab group whose tabs all belong to another workspace (hidden) leaves no stray label. */
+tab-group:not(:has(.tabbrowser-tab:not([hidden]))) .tab-group-label-container {
+  display: none !important;
+}

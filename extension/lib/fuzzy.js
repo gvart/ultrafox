@@ -42,7 +42,7 @@ export function fuzzyMatch(query, text) {
   return { score: score - t.length * 0.05, positions };
 }
 
-export const SOURCE_WEIGHT = { action: 25, tab: 20, group: 18, note: 15, event: 12, bookmark: 10, history: 0, web: -1000 };
+export const SOURCE_WEIGHT = { action: 25, workspace: 22, tab: 20, group: 18, note: 15, event: 12, bookmark: 10, archived: 8, history: 0, web: -1000 };
 
 /**
  * Rank items from all sources together.
@@ -76,8 +76,8 @@ export function rankItems(query, items, { limit = 8, now = Date.now() } = {}) {
 
 /** Parse source prefixes: "t: foo" → { kinds: ['tab','group'], q: 'foo' }; "> new" → actions. */
 export function parseQuery(raw) {
-  const map = { t: ['tab', 'group'], b: ['bookmark'], h: ['history'], n: ['note'], e: ['event'] };
-  let m = /^\s*([tbhne]):\s*(.*)$/s.exec(raw);
+  const map = { t: ['tab', 'group'], b: ['bookmark'], h: ['history'], n: ['note'], e: ['event'], w: ['workspace'], a: ['archived'] };
+  let m = /^\s*([tbhnewa]):\s*(.*)$/s.exec(raw);
   if (m) return { kinds: map[m[1]], q: m[2] };
   m = /^\s*>\s*(.*)$/s.exec(raw);
   if (m) return { kinds: ['action'], q: m[1] };

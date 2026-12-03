@@ -63,6 +63,34 @@
       </div>
     </section>
 
+    <section class="card" id="tabs">
+      <h2>Tabs</h2>
+      <div class="field">
+        <span class="label">Workspaces</span>
+        <ul id="ws-list" class="ws-list"></ul>
+      </div>
+      <p class="hint">Each workspace keeps its own tabs and tab groups; pinned tabs show in all of them. Switch with
+        <kbd>⌥1</kbd>–<kbd>⌥9</kbd>, the workspace button in the tab strip, or Spotlight (<kbd>w:</kbd>). Create, rename, reorder
+        and delete workspaces from that button. Deleting one moves its tabs to the previous workspace.</p>
+      <div class="field">
+        <span class="label">Auto-archive</span>
+        <label><input type="checkbox" id="auto-archive"> Close tabs I haven’t used for</label>
+        <select id="archive-after" aria-label="Idle time before a tab is archived">
+          <option value="1">1 hour</option>
+          <option value="6">6 hours</option>
+          <option value="12">12 hours</option>
+          <option value="24">1 day</option>
+          <option value="168">7 days</option>
+        </select>
+      </div>
+      <p class="hint">Archived tabs are kept for 30 days and found in Spotlight (<kbd>a:</kbd>); opening one brings it back in its
+        workspace. Pinned, playing, active and split-view tabs, and pages that aren’t http(s), are never archived.</p>
+      <details id="archive-box" class="archive-box">
+        <summary>View archive <span id="archive-count"></span></summary>
+        <ul id="archive-list" class="archive-list"></ul>
+      </details>
+    </section>
+
     <section class="card">
       <h2>Notes &amp; backup</h2>
       <p class="warning"><strong>Notes live only in this browser.</strong> Uninstalling UltraFox deletes them — export regularly.</p>

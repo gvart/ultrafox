@@ -116,7 +116,7 @@ tabs is one chip in the bottom strip.
 - Plain ES modules, **no build step**, no minified or remote code (fast AMO review).
   Pure logic lives in `extension/lib/` and is unit-tested with `node --test`.
 - **Required permissions:** `bookmarks`, `history`, `tabs`, `tabGroups`, `storage`,
-  `alarms`, `activeTab`, `scripting`, `search`. `spotlight/spotlight.html` is a web-accessible resource,
+  `alarms`, `activeTab`, `scripting`, `search`, `tabHide` and `sessions` (workspaces). `spotlight/spotlight.html` is a web-accessible resource,
   so the overlay can frame it (Firefox has no `use_dynamic_url`).
   **Optional:** host permissions for the ICS feed origins, requested from a click in settings.
 - **Security rule:** untrusted text (notes, imported `.md`, ICS fields, bookmark titles and URLs, page titles)
@@ -212,7 +212,8 @@ A glass dashboard over a wallpaper (gradient presets or the user's own image):
 - **Empty query:** a short launcher in a fixed order: 3 recent tabs, tab groups, 2 recent notes, 2 commands.
 - **Keys:** ↑/↓ to move, Enter to open, ⌘Enter to open in a new tab (hint shown only where it applies), ⌥←/⌥→ to switch
   the scope chip (All, Tabs, Bookmarks, History, Notes, Events, Commands), Esc to close. Tab moves focus normally.
-  Prefixes `t:` `b:` `h:` `n:` `e:` `>` restrict the search to tabs, bookmarks, history, notes, events or actions.
+  Prefixes `t:` `b:` `h:` `n:` `e:` `>` `w:` `a:` restrict the search to tabs, bookmarks, history, notes, events, actions,
+  workspaces or archived tabs.
   The input is an ARIA combobox; rows are options.
 - **Actions on a result:** a tab is switched to, a group is expanded and its first tab focused, a bookmark or history entry is opened, a note opens on the home page,
   an event opens its meeting link ("Join call") or, without one, the home page.
@@ -258,6 +259,59 @@ import and backup (a JSON snapshot), a note about the shortcut, and the one-line
   `curl -fsSL …/scripts/install.sh | bash`, or on Windows (`runtime.getPlatformInfo().os === 'win'`)
   `irm …/scripts/install.ps1 | iex`; Settings shows the same command; piped like that, the installer downloads the theme from the latest release,
   defaults to the main profile, and offers to restart Firefox (macOS).
+
+## 6.2 Workspaces (Zen-style)
+- **Model:** separate sets of tabs. `storage.local` key `workspaces` → `{ list: [{ id, name, icon }], active }`; the default is
+  one workspace, 🏠 Home. Each tab's workspace id is stored on the tab with `sessions.setTabValue('ws')`, so it survives
+  restarts (tab ids change) and add-on reloads; the background keeps only a cache and rebuilds it from the tabs when it wakes.
+  Tabs without a known workspace join the active one.
+- **Switching** is global: every normal window shows the active workspace's tabs (`tabs.show`) and hides the rest
+  (`tabs.hide`, permission `tabHide`), then activates the workspace's most recently used tab, or opens a new tab if it has none.
+  Pinned tabs stay visible in every workspace (Zen's "essentials"; Firefox can't hide pinned tabs anyway). Private windows are
+  never touched. Switches are serialised, so quick ⌥1 ⌥2 presses can't interleave.
+- **New tabs** join the active workspace; a tab opened from another tab inherits its workspace; restored tabs
+  (undo close, session restore) keep the one they had. Activating a tab from another workspace by other means
+  (URL-bar "Switch to tab", undo close) switches to that workspace.
+- **Switch with:** `⌥1`…`⌥9` (nine `commands`, `Alt+1`…`Alt+9`; on Linux `Alt+Shift+1`…`9`, because Firefox uses Alt+digit
+  there to pick tabs; checked on Firefox 161 that all nine register and fire); Spotlight (a Workspaces section, `w:`, and the
+  commands *New workspace* and *Move tab to …*); and a button in the tab strip (`action.default_area: "tabstrip"`) whose icon is
+  the workspace's emoji (drawn on a canvas) and whose title is its name. With the theme, the button shows the name as a label.
+- **The button's popup** lists workspaces with tab counts and shortcuts. *Edit* renames, sets the emoji, reorders and deletes;
+  deleting moves its tabs to the previous workspace (the next one for the first) and never closes tabs. The last workspace can't be deleted.
+- **Tab groups** belong to the workspace of their tabs; moving a tab to another workspace takes it out of its group.
+  Firefox keeps a group's label when all its tabs are hidden, so the theme hides labels of groups with no visible tab.
+- **Spotlight:** the Tabs section lists the current workspace's tabs first; tabs from other workspaces are labelled
+  (`💼 Work · example.com`), and opening one switches to its workspace. The empty-query launcher shows only current-workspace tabs.
+- **Last visible tab:** with Firefox's default `browser.tabs.closeWindowWithLastTab`, closing a window's last *visible* tab
+  closes the window, hidden tabs included, and no event comes before it. So on `windows.onRemoved`, if the closed window
+  (from `sessions.getRecentlyClosed`) showed exactly one unpinned tab next to hidden ones, it is restored with
+  `sessions.restore` and only that tab is dropped: the window briefly closes and reopens.
+  Checked on Firefox 161: a deliberate close (⇧⌘W) of such a window is indistinguishable (same `tabs.onRemoved` events, all with
+  `isWindowClosing: true`, same closed-window entry), so it also comes back without the tab that was showing; the hidden tabs
+  are never lost. Quitting (⌘Q) with hidden tabs was checked to exit in under a second without reopening a window (the session
+  store doesn't list windows closed by quitting as closed windows). Outside macOS, closing the last window quits Firefox, so the restore is skipped when no normal window is left.
+  Setting the pref to `false` avoids the round trip.
+- Firefox shows a one-time "An extension is hiding some of your tabs" notice the first time tabs are hidden.
+
+## 6.3 Auto-archive
+- An alarm (`archive-tabs`, every 15 min) closes tabs that have been idle for the idle time (`settings.archiveAfterHours`,
+  12 h by default; 1 h, 6 h, 1 day or 7 days in settings). On by default (`settings.autoArchive`).
+- **Idle only counts while Firefox runs and since the tab's workspace was last visited:**
+  `idle = now − max(tab.lastAccessed, startedAt, lastActive[workspace])`. `startedAt` is written to `storage.session` on
+  `runtime.onStartup`/`onInstalled`, so an event-page wake-up mid-session doesn't reset it (and a browser restart does);
+  `workspaces.lastActive` stamps a workspace whenever it is switched to or away from. A night with Firefox closed, or a
+  workspace you looked at an hour ago, archives nothing.
+  Changing either setting runs a pass a few seconds later.
+- **Never archived:** pinned, audible, active (in any window), private and split-view tabs (`splitViewId` other than
+  `tabs.SPLIT_VIEW_ID_NONE`), and pages that aren't http(s) — so `about:` pages, UltraFox's own pages and anything that couldn't be
+  reopened stay.
+- Each archived tab is recorded first, then closed: `storage.local` key `archive` → `[{ id, url, title, favIconUrl, workspace,
+  groupTitle, archivedAt }]`, newest first. Entries older than 30 days are pruned on every pass. Big `data:` favicons aren't kept.
+- **Spotlight:** an Archived section and the `a:` prefix, weighted below open tabs and bookmarks. Opening an archived tab
+  reopens it in its workspace (switching there), in a tab group with the same name if that workspace has one in the window,
+  and removes it from the archive.
+- **Settings → Tabs:** the toggle, the idle time, and *View archive* with Restore and Delete for each entry.
+- `lib/archive.js` takes `now` as a parameter, so the unit tests fake the clock; the e2e test lowers the idle time to seconds.
 
 ## 7. Repository and release
 
