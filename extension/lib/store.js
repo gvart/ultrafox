@@ -57,14 +57,19 @@ export function syncNoteIndex(changes) {
   for (const [k, c] of Object.entries(changes)) {
     if (k.startsWith(NOTE_PREFIX)) ('newValue' in c ? added : removed).push(k.slice(NOTE_PREFIX.length));
   }
-  if (!added.length && !removed.length) return indexQueue;
+  // An index written from a stale read can drop an id another page just added: check those notes still exist.
+  const ix = changes[NOTE_INDEX];
+  const kept = new Set(ix?.newValue || []);
+  const dropped = Array.isArray(ix?.oldValue) ? ix.oldValue.filter((id) => !kept.has(id) && !removed.includes(id)) : [];
+  if (!added.length && !removed.length && !dropped.length) return indexQueue;
   return (indexQueue = indexQueue.then(async () => {
     const { [NOTE_INDEX]: ids } = await store().get(NOTE_INDEX);
     if (!Array.isArray(ids)) return; // built by the next listNotes()
+    const alive = dropped.length ? Object.keys(await store().get(dropped.map((id) => NOTE_PREFIX + id))) : [];
     const next = new Set(ids);
-    for (const id of added) next.add(id);
+    for (const id of [...added, ...alive.map((k) => k.slice(NOTE_PREFIX.length))]) next.add(id);
     for (const id of removed) next.delete(id);
-    if (next.size !== ids.length || added.some((id) => !ids.includes(id))) await store().set({ [NOTE_INDEX]: [...next] });
+    if (next.size !== ids.length || [...next].some((id) => !ids.includes(id))) await store().set({ [NOTE_INDEX]: [...next] });
   }).catch(() => {}));
 }
 

@@ -51,3 +51,24 @@ test('notes index: notes written behind its back (backup restore) are picked up 
   await syncNoteIndex({ 'note:a': { oldValue: {} } });
   assert.ok(!data[NOTE_INDEX].includes('a'));
 });
+
+test('notes index: two pages creating notes at once — the stale index write is repaired', async () => {
+  const before = [...data[NOTE_INDEX]];
+  // both pages read the index, then B writes first and A overwrites it from its stale read
+  data['note:b2'] = { id: 'b2', title: 'B2', body: '', created: 6, updated: 6 };
+  data[NOTE_INDEX] = [...before, 'b2'];
+  await syncNoteIndex({ 'note:b2': { newValue: data['note:b2'] }, [NOTE_INDEX]: { oldValue: before, newValue: data[NOTE_INDEX] } });
+  const old = data[NOTE_INDEX];
+  data['note:a2'] = { id: 'a2', title: 'A2', body: '', created: 7, updated: 7 };
+  data[NOTE_INDEX] = [...before, 'a2'];
+  await syncNoteIndex({ 'note:a2': { newValue: data['note:a2'] }, [NOTE_INDEX]: { oldValue: old, newValue: data[NOTE_INDEX] } });
+  const ids = (await listNotes()).map((n) => n.id);
+  assert.ok(ids.includes('a2') && ids.includes('b2'), ids.join());
+  // a delete (note removed, then the index without it) doesn't bring the id back
+  delete data['note:a2'];
+  await syncNoteIndex({ 'note:a2': { oldValue: {} } });
+  const prev = data[NOTE_INDEX];
+  data[NOTE_INDEX] = prev.filter((id) => id !== 'a2');
+  await syncNoteIndex({ [NOTE_INDEX]: { oldValue: prev, newValue: data[NOTE_INDEX] } });
+  assert.ok(!data[NOTE_INDEX].includes('a2'));
+});
