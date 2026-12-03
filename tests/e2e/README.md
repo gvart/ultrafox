@@ -27,6 +27,16 @@ animation), also after the event page has been unloaded:
 python3 tests/e2e/tabs.py /tmp/ultrafox-tabs [dark]
 ```
 
+`containers.py` checks per-workspace logins with a small page server of its own (`127.0.0.1:$UF_HTTP`, default 8834): a new
+workspace gets a container; ⌘T, a typed address, a link from another app and a tab moved with *Move tab to …* land in it; a cookie
+set in Work is seen by another Work tab but not by Home (`document.cookie`); links from Work tabs, archive + restore, rename, the
+unloaded event page, a workspace stored before containers and its one-click *Give this workspace its own logins*, copied and shared
+logins (through the popup, accepting Firefox's permission prompt), deleting with the container, and the tab / button right-click menus.
+Firefox's menus aren't part of window screenshots, so the menus are checked through their items only:
+```sh
+UF_PORT=2834 UF_PROFILE=ultrafox-e2e-containers python3 tests/e2e/containers.py /tmp/ultrafox-containers [dark]
+```
+
 `theme.py` checks the userChrome.css theme on its own (closing a tab with a real click on its close button, video and window fullscreen, the see-through glass frame):
 ```sh
 python3 tests/e2e/theme.py /tmp/ultrafox-theme [dark]
