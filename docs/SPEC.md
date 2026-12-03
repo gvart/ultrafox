@@ -26,8 +26,10 @@ Each part works without the other. Together they give the full experience.
 - **The glass effect = translucent tints + `backdrop-filter` blur** inside the chrome and pages we own.
   The see-through frame (§2.3) is native window material that automation can't see: Marionette checks only that
   the CSS lets it through. Whether the desktop actually shows is still to be checked by eye.
-- **macOS traffic lights** are drawn by the OS at the top-left. Once tabs leave the
-  top, the nav-bar must reserve ~72 px of left padding. This is checked by hand (screenshot tooling cannot capture the native buttons).
+- **Window buttons** follow Firefox's `.titlebar-buttonbox`: macOS draws the traffic lights where it is laid out and
+  hides them when no box is shown. Once tabs leave the top, the theme shows the nav-bar's own box (start on macOS, end
+  on Windows/Linux). Marionette checks its rect; the native traffic lights themselves are checked by eye (screenshot
+  tooling cannot capture them).
 - **AMO can't ship the theme.** userChrome.css requires the
   `toolkit.legacyUserProfileCustomizations.stylesheets` pref and a file inside the profile.
 
@@ -35,7 +37,7 @@ Each part works without the other. Together they give the full experience.
 
 ### 2.1 Layout (top → bottom)
 1. **Nav-bar** (single compact row): back/forward/reload, centered URL bar, extensions button, menu button.
-   Left padding for the traffic lights.
+   Window buttons: traffic lights at the start on macOS, minimise/maximise/close at the end on Windows/Linux; none in fullscreen.
 2. **Page**.
 3. **Tab strip** (fixed, glass, ~40 px): pinned tabs → tabs and groups → "+" button.
 
@@ -82,11 +84,12 @@ workspace, keeps the window), `widget.macos.titlebar-blend-mode.behind-window=tr
 |---|---|
 | `ultrafox.menu.ai` | `context-ask-chat`, `context-create-aitab`, `context-openlinksmartwindow`, `context-previewlink`, `context-visual-search`, `context-use-mini-window`, `context-translate-selection`, `context-turn-on-highlight-menu` |
 | `ultrafox.menu.send` | `context-sendpagetodevice`, `context-sendlinktodevice`, `context-sendimage`, `context-sendvideo`, `context-sendaudio` |
-| `ultrafox.menu.keyboard` | `context-navigation` (Windows/Linux), `context-back`, `context-forward`, `context-reload`, `context-stop`, `context-bookmarkpage`, `context-savepage`, `context-take-screenshot`, `context-undo`, `context-redo`, `context-cut`, `context-copy`, `context-paste`, `context-paste-no-formatting`, `context-delete`, `context-selectall`, `context-print-selection` |
+| `ultrafox.menu.keyboard` | `context-bookmarkpage` (also the star in the Windows/Linux icon row), `context-savepage`, `context-take-screenshot`, `context-undo`, `context-redo`, `context-cut`, `context-copy`, `context-paste`, `context-paste-no-formatting`, `context-delete`, `context-selectall`, `context-print-selection` |
 | `ultrafox.menu.page` | `context-viewpartialsource-selection`, `context-viewimageinfo`, `context-viewimagedesc`, `context-setDesktopBackground`, `context-bidi-text-direction-toggle`, `context-bidi-page-direction-toggle`, `frame`, `context-media-playbackrate`, `context-media-loop`, `context-media-hidecontrols`, `context-media-showcontrols`, `context-media-eme-learnmore`, `context-copy-link-to-highlight`, `context-copy-clean-link-to-highlight` |
 | `ultrafox.menu.links` | `context-openlinkincurrent`, `context-openlinkincontainertab`, `context-openlinkinusercontext-menu`, `context-openlink`, `context-openlinkprivate`, `context-savelink`, `context-stripOnShareLink` |
 | `ultrafox.menu.tabs` | `context_askChat`, `context_askChatSummarize`, `context_createAITab`, `context_bookmarkTab`, `context_bookmarkSelectedTabs`, `context_moveTabOptions`, `context_reopenInContainer`, `context_selectAllTabs`, `context_shareSelectedTabs`, `.share-tab-url-item` (macOS Share), `context_sendTabToDevice`, `context_closeDuplicateTabs`, `context_undoCloseTab` |
 
+- Back, Forward, Reload and Stop (`context-navigation` on Windows/Linux, text items on macOS) are never hidden.
 - Separators: Firefox's `showHideSeparators` only sees the `hidden` attribute, so CSS-hidden items would strand
   separators. Each separator whose group (the items back to the previous separator) can be emptied by our hiding is
   hidden explicitly, under the same prefs, and the last one is hidden when nothing visible follows (add-on items count).

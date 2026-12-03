@@ -67,13 +67,21 @@
   border-bottom: none !important;
 }
 /* With the tab strip gone from the top, the nav-bar is the titlebar: make it draggable
-   and keep it clear of the macOS traffic lights. */
+   and give it the window buttons (its own copy, which Firefox only shows with vertical tabs).
+   macOS draws the traffic lights where this box is laid out, so they sit at the start, vertically
+   centred; Windows/Linux get minimise/maximise/close at the end. In fullscreen Firefox (or macOS)
+   shows its own controls, and a fullscreen video or page shows none. */
 #nav-bar {
   -moz-window-dragging: drag;
 }
+:root[customtitlebar]:not([sizemode="fullscreen"], [inDOMFullscreen]) #nav-bar > .titlebar-buttonbox-container {
+  display: flex !important;
+  align-self: stretch !important;
+}
 @media (-moz-platform: macos) {
-  :root[customtitlebar]:not([sizemode="fullscreen"]) #nav-bar {
-    padding-inline-start: 76px !important;
+  #nav-bar > .titlebar-buttonbox-container {
+    order: -1 !important;
+    margin-inline-end: 6px !important;
   }
 }
 #nav-bar {
@@ -350,9 +358,8 @@
     display: none !important;
   }
 }
-/* Things done with the keyboard or toolbar anyway (⌘C, ⌘Z, ⌘D, ⌘S, ⌘R…) */
+/* Things done with the keyboard anyway (⌘C, ⌘Z, ⌘D, ⌘S…). Back, Forward and Reload always stay. */
 @media not -moz-pref("ultrafox.menu.keyboard") {
-  #context-navigation, #context-back, #context-forward, #context-reload, #context-stop,
   #context-bookmarkpage, #context-savepage, #context-take-screenshot,
   #context-undo, #context-redo, #context-cut, #context-copy, #context-paste, #context-paste-no-formatting,
   #context-delete, #context-selectall, #context-print-selection {
@@ -388,7 +395,7 @@
    about its own hiding. So: hide a separator once the items above it (back to the previous separator)
    are all hidden here too. */
 @media not -moz-pref("ultrafox.menu.keyboard") {
-  #context-sep-navigation, #context-sep-redo,
+  #context-sep-redo,
   #contentAreaContextMenu:not(:has(> :is(#fill-login, #fill-login-generated-password, #use-relay-mask, #manage-saved-logins):not([hidden]))) > #passwordmgr-items-separator,
   #contentAreaContextMenu:not(:has(> :is(#context-pdfjs-comment-selection, #context-pdfjs-highlight-selection, #context-reveal-password):not([hidden]))) > #context-sep-selectall,
   #contentAreaContextMenu:has(> #context-use-mini-window[hidden]) > #context-sep-screenshots {
