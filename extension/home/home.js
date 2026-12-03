@@ -7,6 +7,8 @@ import { initCalendar } from './calendar.js';
 import { initGraph } from './graph.js';
 
 const $ = (id) => document.getElementById(id);
+// Load timing, read by tests/e2e/perf.py: uf:clock, uf:settings, uf:<panel> when each panel is filled, uf:done, uf:painted.
+const mark = (name) => performance.mark('uf:' + name);
 
 async function openUrl(url, newTab) {
   if (newTab) await browser.tabs.create({ url, active: false });
@@ -22,6 +24,7 @@ function tickClock() {
   $('date').textContent = dateFmt.format(now);
 }
 tickClock();
+mark('clock');
 setInterval(tickClock, 10000);
 
 // ── settings → look ──
@@ -130,12 +133,18 @@ async function initThemeHint() {
 // ── start ──
 (async () => {
   await applySettings();
+  mark('settings');
   reportScheme();
   initThemeHint();
   await bookmarks.load();
+  mark('bookmarks');
   await notes.start(location.hash);
+  mark('notes');
   await calendar.load();
-  if (location.hash === '#graph') setView('graph');
+  mark('calendar');
+  if (location.hash === '#graph') { setView('graph'); mark('graph'); }
+  mark('done');
+  requestAnimationFrame(() => requestAnimationFrame(() => mark('painted')));
 })();
 
 // Capture to Inbox: the context menu or ⌥⇧K used on this page (background can't inject a toast into extension pages).
