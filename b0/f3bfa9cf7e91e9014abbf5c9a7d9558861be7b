@@ -1,0 +1,24 @@
+tests/e2e/groups.py
+  s_e513e924d7e74b::t_5c45a940e7b635 193-195,205
+  s_e513e924d7e74b::t_59a35e5c82ed14 54-56,58-61,64,66,295-296
+  s_e513e924d7e74b::t_314c61607ace9d 45-47,49,79-84,109
+  s_e513e924d7e74b::t_2b5f79a1a00982 200-201
+  s_e513e924d7e74b::t_946006ff5e7e66 57,62
+  s_e513e924d7e74b::t_3c1ec8f24a9062 85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "b0f3bfa9cf7e91e9014abbf5c9a7d9558861be7b",
+  "prompts": {},
+  "sessions": {
+    "s_e513e924d7e74b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "823737ca-5ae9-4c64-9cb8-b219834acd80",
+        "model": "unknown"
+      },
+      "human_author": "Vladlen Gladis <vladlen.gladis@deliveryhero.com>"
+    }
+  }
+}
