@@ -29,10 +29,15 @@ def away():
     pointer({"type": "pointerMove", "x": 600, "y": 400, "duration": 50})
 def center(js):
     return m.js(f"const r=({js}).getBoundingClientRect(); return [Math.round(r.x+r.width/2), Math.round(r.y+r.height/2)]")
+# Marionette screenshots don't show macOS vibrancy (the strip comes out on white): pictures use the opaque frame,
+# the checks run with the glass frame users get.
+GLASS = 'widget.macos.titlebar-blend-mode.behind-window'
+def pic(name):
+    m.js(f"Services.prefs.setBoolPref('{GLASS}', false)"); time.sleep(0.2)
+    m.shot(f'{OUT}/{name}.png')
+    m.js(f"Services.prefs.setBoolPref('{GLASS}', true)"); time.sleep(0.6)  # the window's material changes; let it settle
 def shot(name):
-    m.ctx('chrome'); away(); time.sleep(0.3); m.shot(f'{OUT}/{name}.png')
-# Marionette screenshots don't show macOS vibrancy (the strip comes out on white): use the opaque frame for pictures.
-m.js("Services.prefs.setBoolPref('widget.macos.titlebar-blend-mode.behind-window', false)")
+    m.ctx('chrome'); away(); time.sleep(0.3); pic(name)
 
 # A drag held over a point, like a user waiting for the group cue, then dropped.
 m.js("""const EU = { window, parent: window, _EU_Ci: Ci, _EU_Cc: Cc };
@@ -82,7 +87,7 @@ def cue():
     return m.js(f"""const bg = {T('Page 1')}.querySelector('.tab-background');
 return [gBrowser.tabContainer.hasAttribute('movingtab-group'), bg.hasAttribute('dragover-groupTarget'), getComputedStyle(bg).boxShadow]""")
 def cue_and_shot():
-    c = cue(); m.shot(f'{OUT}/drag-indicator.png'); return c
+    c = cue(); pic('drag-indicator'); return c
 c = drag(T('Page 3'), T('Page 1'), 0.5, cue_and_shot)
 check('holding a tab half over another shows the "make a group" cue on it', c[0] and c[1] and 'inset' in c[2] and '2px' in c[2], c)
 g = m.js("return gBrowser.tabGroups.map(g => [g.tabs.map(t => t.label).join(), g.label])")
@@ -134,7 +139,7 @@ shot('collapsed')
 m.js(f"""const g = {G('Research')}; g.collapsed = false;
 for (const a of [...g.tabs.flatMap(t => t.getAnimations({{subtree: true}})), ...g.labelElement.getAnimations()]) {{ a.pause(); a.currentTime = 70; }}""")
 mid = m.js(f"return {G('Research')}.tabs.map(t => [Math.round(t.getBoundingClientRect().width), +(+getComputedStyle(t.querySelector('.tab-stack')).opacity).toFixed(2)])")
-m.shot(f'{OUT}/mid-animation.png')
+pic('mid-animation')
 m.js("for (const a of document.getAnimations()) if (a.playState == 'paused') a.finish()"); time.sleep(0.4)
 check('mid-way through unfolding the tabs are part grown and part faded in', all(0 < w < 180 and 0 < o < 1 for w, o in mid), mid)
 m.js(f"{G('Research')}.collapsed = true"); time.sleep(0.5)
@@ -142,6 +147,13 @@ click_at(*center(LABEL)); away(); time.sleep(0.6)
 unfold = m.js(f"""const g = {G('Research')};
 return [g.collapsed, g.tabs.every(t => t.getBoundingClientRect().width > 100), g.tabs.map(t => getComputedStyle(t.querySelector('.tab-stack')).opacity)]""")
 check('another click unfolds it, its tabs fully back', unfold == [False, True, ['1', '1']], unfold)
+# Resting on a folded label shows Firefox's preview of its tabs; a click still unfolds.
+m.js(f"{G('Research')}.collapsed = true"); time.sleep(0.5)
+x, y = center(LABEL)
+pointer({"type": "pointerMove", "x": x - 30, "y": y, "duration": 50}, {"type": "pointerMove", "x": x, "y": y, "duration": 200}, {"type": "pause", "duration": 1500})
+pv = m.js("return document.getElementById('tabgroup-preview-panel')?.state")
+pointer({"type": "pointerDown", "button": 0}, {"type": "pointerUp", "button": 0}); away(); time.sleep(0.6)
+check('resting on a folded label previews its tabs, and a click still unfolds it', pv == 'open' and not m.js(f"return {G('Research')}.collapsed"), pv)
 
 # ── right-click the label: the same editor, to rename and recolour ──
 click_at(*center(LABEL), button=2); time.sleep(0.6)
@@ -213,6 +225,11 @@ m.js(f"{G('Reading')}.collapsed = true; gBrowser.removeTab({T('Temp C')}, {{anim
 st = m.js(STUCK)
 check('…and the active tab closed just as its group folds', st == [0, 0, 0] and m.js(f"return !{T('Temp C')}"), st)
 m.js(f"{G('Reading')}.collapsed = false"); time.sleep(0.5)
+m.js(P + f"{G('Reading')}.addTabs([gBrowser.addTab('data:text/html,<title>Temp D</title>d', {{triggeringPrincipal:P}})])"); time.sleep(1.2)
+m.js(f"gBrowser.removeTab({T('Temp D')}, {{animate: true}}); {G('Reading')}.collapsed = true"); time.sleep(1)
+st = m.js(STUCK)
+check('…and a tab mid-way through closing when its group folds', st == [0, 0, 0] and m.js(f"return !{T('Temp D')}"), st)
+m.js(f"{G('Reading')}.collapsed = false"); time.sleep(0.5)
 
 # ── reduced motion: no slide, no fade ──
 m.js("Services.prefs.setIntPref('ui.prefersReducedMotion', 1)"); time.sleep(0.5)
@@ -241,7 +258,10 @@ m.js(P + "for (const n of ['Spec', 'Board']) gBrowser.addTab('data:text/html,<ti
 m.js(f"gBrowser.selectedTab = {T('Board')}"); time.sleep(0.3)
 c = drag(T('Board'), T('Spec'), 0.5, cue)
 c = m.js("return [gBrowser.tabGroupMenu.panel.state, gBrowser.tabGroups.length]")
-m.js("ufEU.sendString('Sprint', window); " + DONE); time.sleep(0.5)
+m.js("ufEU.sendString('Sprint', window); ufEU.synthesizeKey('KEY_Enter', {}, window)"); time.sleep(0.5)
+check('Enter in the name field finishes the new group', m.js("return [gBrowser.tabGroupMenu.panel.state, gBrowser.tabGroups.map(g => g.label)]") == ['closed', ['Reading', 'Sprint']],
+      m.js("return [gBrowser.tabGroupMenu.panel.state, gBrowser.tabGroups.map(g => g.label), document.activeElement?.id]"))
+m.js("gBrowser.tabGroupMenu.close()"); time.sleep(0.3)
 s = strip()
 check('in a second workspace, with the first one\'s tabs hidden in the strip, dragging still makes a group', c == ['open', 2] and s.endswith('Spec@Sprint | Board@Sprint'), [c, s])
 check('…and only that workspace\'s group label shows', m.js(LABEL_W, ['Sprint']) > 0 and m.js(LABEL_W, ['Reading']) == 0,
