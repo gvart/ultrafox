@@ -1,6 +1,6 @@
 # Home page load timing in a throwaway Firefox with a realistic profile.
 # Seeds ~500 bookmarks in nested folders, 50 linked notes, 2 ICS feeds (a few hundred events, recurring ones from years back),
-# 300 archived tabs and 20 open tabs, then opens new tabs like ⌘T and reads the performance marks home.js sets.
+# 300 archived tabs, a 300-host site icon cache (~1 MB) and 20 open tabs, then opens new tabs like ⌘T and reads the performance marks home.js sets.
 # usage: [RUNS=12] [PERF_WALLPAPER=1] [UF_PORT=2828] [UF_PROFILE=…] python3 perf.py <outdir>
 # Times are in ms from the ⌘T (chrome-side clock before BrowserCommands.openTab) to each mark.
 import sys, os, time, json, subprocess, tempfile, statistics, datetime
@@ -90,6 +90,9 @@ print(m.js("""const [http, wallpaper] = arguments; const done = arguments[argume
   }
   w.archive = Array.from({ length: 300 }, (_, i) => ({ id: 'a' + i, url: `https://archived${i}.example.com/some/long/path?q=${i}`,
     title: `Archived tab ${i} with a reasonably long title`, favIconUrl: null, workspace: 'default', groupTitle: null, archivedAt: now - i * 60e3 }));
+  // Site icon cache (lib/favicons.js): 300 hosts × ~3 KB data: URIs.
+  const png = 'data:image/png;base64,' + 'iVBORw0KGgoAAAANSUhEUgAAACAAAAAg'.repeat(96);
+  w.favicons = Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`site${i % 10}-${i}.example.com`, { icon: png + i, t: now - i * 1e3 }]));
   const { settings } = await browser.storage.local.get('settings');
   w.settings = { ...settings, themeHintDismissed: true, feeds: [
     { id: 'fwork', name: 'Work', url: `http://127.0.0.1:${http}/work.ics`, color: '#3d7bfd' },
