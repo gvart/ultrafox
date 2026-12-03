@@ -37,6 +37,13 @@ UltraFox has two parts. Firefox add-ons can't restyle the browser window itself,
   Deleting a workspace moves its tabs to the previous one. Closing a workspace's last tab makes Firefox close the window;
   UltraFox reopens it at once so the other workspaces' tabs survive (set `browser.tabs.closeWindowWithLastTab` to `false`
   in `about:config` to avoid the flicker).
+  Right-click the workspace button to switch, create, rename, change logins or delete; right-click a tab to *Move to workspace*.
+- **Separate logins per workspace.** Each new workspace gets its own Firefox container, so you can be signed in to one Google
+  account in *Personal* and another in *Work*. 🏠 Home keeps Firefox's usual logins. A new workspace can also start by sharing
+  another workspace's logins or with a one-time copy of its cookies. New tabs, typed addresses, links from other apps and tabs
+  moved into a workspace open in its container; the dot next to each workspace shows its colour, and Firefox's coloured line
+  marks container tabs in the strip. Workspaces made before this keep Firefox's logins until you click *Give this workspace
+  its own logins* (in the button's *Edit* mode or *Settings → Tabs*), which reopens their tabs in the new container, signed out.
 - **Auto-archive.** Tabs you haven't looked at for 12 hours (or 1 h / 6 h / 1 day / 7 days) are closed and kept in an archive
   for 30 days. Only time with Firefox open counts, and only since you last visited the tab's workspace. Find them in Spotlight (`a:`); opening one brings it back in its workspace. Pinned, playing, active and split-view
   tabs are never archived. Turn it off or browse the archive in *Settings → Tabs*.
@@ -133,6 +140,8 @@ Set the pref to `false` for the opaque frame. Linux keeps the opaque frame. In f
 UltraFox collects nothing and has no server:
 - **Notes and settings** stay in the extension's local storage. ⚠️ Uninstalling the extension deletes your notes, so use *Settings → Export* or *Download full backup*.
 - **Calendar feeds** are fetched straight from the URL you add. Permission is requested for that host only, when you add the feed.
+- **Containers and cookies.** UltraFox creates and names containers for your workspaces. It reads cookies only when you choose
+  to copy one workspace's logins into a new one; Firefox asks for access to all sites first, and the cookies never leave the browser.
 
 ## Develop
 

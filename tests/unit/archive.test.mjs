@@ -43,7 +43,8 @@ test('archive: idle time only counts while Firefox runs and since the workspace 
 
 test('archive: record keeps what restoring needs', () => {
   const r = makeRecord({ ...idle, favIconUrl: 'https://example.com/favicon.ico' }, { now, workspace: 'work', groupTitle: 'Dev' });
-  assert.deepEqual(r, { id: `${now.toString(36)}-7`, url: idle.url, title: 'A', favIconUrl: 'https://example.com/favicon.ico', workspace: 'work', groupTitle: 'Dev', archivedAt: now });
+  assert.deepEqual(r, { id: `${now.toString(36)}-7`, url: idle.url, title: 'A', favIconUrl: 'https://example.com/favicon.ico', workspace: 'work', groupTitle: 'Dev', cookieStoreId: 'firefox-default', archivedAt: now });
+  assert.equal(makeRecord({ ...idle, cookieStoreId: 'firefox-container-3' }, { now }).cookieStoreId, 'firefox-container-3');
   assert.equal(makeRecord({ ...idle, favIconUrl: 'data:image/png;base64,' + 'x'.repeat(9000) }, { now }).favIconUrl, '');
   assert.equal(makeRecord({ ...idle, title: '' }, { now }).title, idle.url);
 });

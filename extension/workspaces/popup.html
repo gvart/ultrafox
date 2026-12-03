@@ -12,7 +12,13 @@
     <button type="button" id="edit" class="link">Edit</button>
   </header>
   <ul id="list" role="list"></ul>
-  <button type="button" id="new" class="new"><span aria-hidden="true">+</span> New workspace</button>
-  <footer><kbd>⌥1</kbd>–<kbd>⌥9</kbd> switch · Spotlight <kbd>w:</kbd></footer>
+  <div class="create">
+    <button type="button" id="new" class="new"><span aria-hidden="true">+</span> New workspace</button>
+    <select id="new-logins" class="logins" aria-label="Logins of the new workspace" title="How the new workspace’s logins start">
+      <option value="fresh">Fresh logins</option>
+    </select>
+  </div>
+  <p id="new-note" class="note" hidden>Copies cookies once: most sites stay signed in; a few that keep logins in site storage may ask again.</p>
+  <footer><kbd>⌥1</kbd>–<kbd>⌥9</kbd> · Spotlight <kbd>w:</kbd> · right-click the button for more</footer>
 </body>
 </html>

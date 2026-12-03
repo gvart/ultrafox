@@ -7,6 +7,7 @@ import { toPlainText } from './lib/markdown.js';
 import { browserTheme } from './lib/browser-theme.js';
 import * as ws from './lib/workspaces.js';
 import * as archive from './lib/archive.js';
+import { ALL_HOSTS } from './lib/containers.js';
 import { DEFAULT_SETTINGS } from './lib/store.js';
 
 const HOME_URL = browser.runtime.getURL('home/home.html');
@@ -368,7 +369,9 @@ browser.runtime.onStartup.addListener(createCaptureMenu);
 // Listeners are registered at top level so the event page wakes for them.
 
 browser.tabs.onCreated.addListener(ws.onTabCreated);
+browser.tabs.onUpdated.addListener(ws.onTabUpdated, { properties: ['url'] });
 browser.tabs.onRemoved.addListener(ws.onTabRemoved);
+browser.contextualIdentities.onRemoved.addListener(ws.onContainerRemoved);
 browser.tabs.onActivated.addListener(ws.onTabActivated);
 browser.windows.onRemoved.addListener(ws.onWindowRemoved);
 browser.runtime.onStartup.addListener(ws.applyStored);
@@ -384,9 +387,14 @@ browser.runtime.onMessage.addListener((msg) => {
     case 'ws:list': return ws.listWorkspaces();
     case 'ws:switch': return ws.switchTo(msg.id).then(() => true);
     case 'ws:create': return ws.createWorkspace(msg);
+    case 'ws:duplicate': return ws.duplicateWorkspace(msg.id, msg.logins);
     case 'ws:update': return ws.updateWorkspace(msg.id, msg).then(() => true);
     case 'ws:move': return ws.moveWorkspace(msg.id, msg.delta).then(() => true);
-    case 'ws:delete': return ws.deleteWorkspace(msg.id);
+    case 'ws:container-preview': return ws.containerPreview(msg.id, msg.choice);
+    case 'ws:set-container': return ws.setContainer(msg.id, msg.choice);
+    case 'ws:delete-preview': return ws.deletePreview(msg.id);
+    case 'ws:delete': return ws.deleteWorkspace(msg.id, { dropContainer: !!msg.dropContainer });
+    case 'ws:menus': return rebuildWorkspaceMenus().then(() => true); // e.g. a radio item left checked after Cancel
   }
   return undefined;
 });
@@ -401,7 +409,13 @@ async function workspaceItems() {
 }
 async function workspaceActions(originTabId) {
   const { list, active } = await ws.getState();
-  const out = [{ kind: 'action', id: 'new-workspace', title: 'New workspace', subtitle: 'Start an empty set of tabs' }];
+  const cur = list.find((w) => w.id === active);
+  const out = [
+    { kind: 'action', id: 'new-workspace', title: 'New workspace', subtitle: 'Start an empty set of tabs, with fresh logins' },
+    { kind: 'action', id: 'new-workspace-share', title: `New workspace sharing ${cur.name}`, subtitle: `Signed in wherever ${cur.name} is; signing in or out applies to both` },
+    { kind: 'action', id: 'new-workspace-copy', needsHosts: true, title: `New workspace with a copy of ${cur.name}’s logins`,
+      subtitle: 'Copies cookies once: most sites stay signed in, a few may ask again' },
+  ];
   if (originTabId != null) {
     for (const w of list) {
       if (w.id !== active) out.push({ kind: 'action', id: 'move-tab-ws', ws: w.id, title: `Move tab to ${ws.wsLabel(w)}`, subtitle: 'Move the current tab to another workspace' });
@@ -435,7 +449,12 @@ function currentWorkspaceFirst(results) {
 async function openWorkspaceItem(item, originTabId) {
   if (item.kind === 'workspace') { await ws.switchTo(item.id); return true; }
   if ((item.kind === 'tab' || item.kind === 'group') && item.otherWs) await ws.switchTo(item.ws, item.kind === 'tab' ? item.id : undefined);
-  if (item.kind === 'action' && item.id === 'new-workspace') { const w = await ws.createWorkspace(); await ws.switchTo(w.id); return true; }
+  const logins = { 'new-workspace': 'fresh', 'new-workspace-share': 'share', 'new-workspace-copy': 'copy' }[item.kind === 'action' && item.id];
+  if (logins) {
+    const w = await ws.createWorkspace({ logins, from: (await ws.getState()).active });
+    await ws.switchTo(w.id);
+    return true;
+  }
   if (item.kind === 'action' && item.id === 'move-tab-ws' && originTabId != null) { await ws.moveTab(originTabId, item.ws); return true; }
   return false;
 }
@@ -477,3 +496,85 @@ async function archivedItems() {
     };
   });
 }
+
+// ───────────── Workspace menus: the tab-strip button's right-click menu and "Move to workspace" on tabs ─────────────
+// Own ids start with "ws-" and are rebuilt whenever workspaces change (never menus.removeAll: capture has an item too).
+// The button's menu allows only a few top-level items (ACTION_MENU_TOP_LEVEL_LIMIT = 6), so lists are submenus.
+const WS_MENUS = ['ws-switch', 'ws-new', 'ws-rename', 'ws-logins', 'ws-delete', 'ws-move'];
+let wsMenuQueue = Promise.resolve();
+const menu = (props) => new Promise((resolve) => browser.menus.create(props, resolve));
+
+async function buildWorkspaceMenus() {
+  await Promise.all(WS_MENUS.map((id) => browser.menus.remove(id).catch(() => {})));
+  const { list, active } = await ws.listWorkspaces();
+  const cur = list.find((w) => w.id === active);
+  const action = { contexts: ['action'] };
+  await menu({ ...action, id: 'ws-switch', title: 'Switch to' });
+  for (const [i, w] of list.entries()) {
+    await menu({ ...action, id: `ws-switch:${w.id}`, parentId: 'ws-switch', type: 'radio', checked: w.id === active, title: `${ws.wsLabel(w)}${i < 9 ? `   ⌥${i + 1}` : ''}` });
+  }
+  await menu({ ...action, id: 'ws-new', title: 'New workspace' });
+  await menu({ ...action, id: 'ws-new:fresh', parentId: 'ws-new', title: 'With fresh logins' });
+  await menu({ ...action, id: 'ws-new:share', parentId: 'ws-new', title: `Sharing ${cur.name}’s logins` });
+  await menu({ ...action, id: 'ws-new:copy', parentId: 'ws-new', title: `With a copy of ${cur.name}’s logins` });
+  await menu({ ...action, id: 'ws-rename', title: `Rename ${cur.name}…` });
+  await menu({ ...action, id: 'ws-logins', title: 'Logins' });
+  const store = cur.container?.cookieStoreId;
+  await menu({ ...action, id: 'ws-logins:own', parentId: 'ws-logins', type: 'radio', checked: !!cur.container?.own,
+    title: cur.container?.own ? 'Its own logins' : 'Give this workspace its own logins' });
+  await menu({ ...action, id: 'ws-logins:none', parentId: 'ws-logins', type: 'radio', checked: !store, title: 'No container (Firefox’s logins)' });
+  const shared = new Set();
+  for (const w of list) {
+    const c = w.container?.cookieStoreId;
+    if (w.id === active || !c || shared.has(c)) continue;
+    shared.add(c);
+    await menu({ ...action, id: `ws-logins:${c}`, parentId: 'ws-logins', type: 'radio',
+      checked: !cur.container?.own && store === c, title: `Share ${ws.wsLabel(w)}’s logins` });
+  }
+  await menu({ ...action, id: 'ws-delete', title: `Delete ${cur.name}…`, enabled: list.length > 1 });
+  await menu({ id: 'ws-move', title: 'Move to workspace', contexts: ['tab'] });
+  for (const w of list) {
+    if (w.id !== active) await menu({ id: `ws-move:${w.id}`, parentId: 'ws-move', title: ws.wsLabel(w), contexts: ['tab'] });
+  }
+  if (list.length > 1) await menu({ id: 'ws-move-sep', parentId: 'ws-move', type: 'separator', contexts: ['tab'] });
+  await menu({ id: 'ws-move:new', parentId: 'ws-move', title: 'New workspace', contexts: ['tab'] });
+}
+const rebuildWorkspaceMenus = () => { wsMenuQueue = wsMenuQueue.then(buildWorkspaceMenus).catch(() => {}); return wsMenuQueue; };
+browser.runtime.onInstalled.addListener(rebuildWorkspaceMenus);
+browser.runtime.onStartup.addListener(rebuildWorkspaceMenus);
+browser.storage.onChanged.addListener((ch) => { if (ch.workspaces) rebuildWorkspaceMenus(); });
+browser.contextualIdentities.onUpdated.addListener(rebuildWorkspaceMenus);
+
+/**
+ * Hand an action that needs a text field or a confirmation to the popup, which opens in edit mode and acts on the
+ * current workspace. Both calls happen right away: Firefox opens the popup only while handling the user's click.
+ */
+function popupIntent(intent) {
+  browser.storage.session.set({ wsIntent: { ...intent, at: Date.now() } });
+  // If it doesn't open, drop the intent, so a later ordinary open doesn't act on it (the popup also ignores old ones).
+  return browser.action.openPopup().catch(() => browser.storage.session.remove('wsIntent'));
+}
+
+async function onWorkspaceMenu(info, tab) {
+  const [kind, arg] = String(info.menuItemId).split(':');
+  if (!kind.startsWith('ws-')) return;
+  switch (kind) {
+    case 'ws-rename': return popupIntent({ action: 'rename' });
+    case 'ws-delete': return popupIntent({ action: 'delete' });
+    case 'ws-logins': return popupIntent({ action: 'container', choice: arg }); // shows how many tabs reopen, if any
+  }
+  // Asked first, while Firefox still counts this as the user's click.
+  const hosts = kind === 'ws-new' && arg === 'copy' ? browser.permissions.request({ origins: ALL_HOSTS }) : null;
+  const { active } = await ws.getState();
+  switch (kind) {
+    case 'ws-switch': return ws.switchTo(arg);
+    case 'ws-new': {
+      if (hosts && !(await hosts)) return;
+      const w = await ws.createWorkspace({ logins: arg, from: active });
+      return ws.switchTo(w.id);
+    }
+    case 'ws-move':
+      if (tab) await ws.moveTab(tab.id, arg === 'new' ? (await ws.createWorkspace()).id : arg);
+  }
+}
+browser.menus.onClicked.addListener(onWorkspaceMenu);
