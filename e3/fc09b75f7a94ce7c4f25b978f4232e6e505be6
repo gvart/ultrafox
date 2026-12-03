@@ -1,0 +1,25 @@
+extension/lib/favicons.js
+  s_e513e924d7e74b::t_59496bf6fc9ac5 6-7,9-10,31-32,34,40,43-47
+  s_e513e924d7e74b::t_09e47c4e72a732 41
+tests/unit/bookmarks.test.mjs
+  s_e513e924d7e74b::t_59496bf6fc9ac5 3,43-54
+  s_e513e924d7e74b::t_784068ca4cf24f 55-56
+docs/SPEC.md
+  s_e513e924d7e74b::t_c4df5cc8b125ae 212-213
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "e3fc09b75f7a94ce7c4f25b978f4232e6e505be6",
+  "prompts": {},
+  "sessions": {
+    "s_e513e924d7e74b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "823737ca-5ae9-4c64-9cb8-b219834acd80",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Vladlen Gladis <vladlen.gladis@deliveryhero.com>"
+    }
+  }
+}
