@@ -180,6 +180,7 @@ body[data-hide-bookmarks][data-hide-calendar] .grid { grid-template-columns: min
 .ctx-sep { height: 1px; margin: 4px 8px; background: var(--uf-hairline); }
 
 .uf-dialog {
+  --uf-menu-bg: color-mix(in srgb, var(--uf-glass-strong) 6%, Canvas); /* a modal: nearly solid so fields read cleanly */
   width: min(380px, 92vw);
   padding: 18px 18px 16px;
   border-radius: var(--uf-radius);

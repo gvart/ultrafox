@@ -251,7 +251,7 @@ export function initBookmarks({ onChange, openUrl }) {
           changes.url = v.url;
         }
         if (Object.keys(changes).length) await browser.bookmarks.update(node.id, changes);
-        if (parentId !== node.parentId) { await browser.bookmarks.move(node.id, { parentId }); reveal(parentId); }
+        if (parentId && parentId !== node.parentId) { await browser.bookmarks.move(node.id, { parentId }); reveal(parentId); }
         focusId = node.id;
       },
     });
