@@ -24,6 +24,8 @@ UltraFox has two parts. Firefox add-ons can't restyle the browser window itself,
   It works on any page: on `about:` pages, AMO, PDFs and similar pages it opens as a small window instead. On the home page you can also press `/`.
 - **Notes.** Markdown with `[[wikilinks]]` to notes *and* bookmarks, `[[target|alias]]`, task lists, backlinks,
   and `[[` autocomplete. Renaming a note updates the links that point to it. Export everything as a `.zip` of `.md` files, ready for an Obsidian vault.
+- **Capture to Inbox.** Save the current page, a link or the selected text to a running *Inbox* note, newest first, as a dated link
+  with the selection quoted under it. Use Spotlight ("Capture to Inbox"), the right-click menu ("Capture to UltraFox Inbox") or ⌥⇧K.
 - **Graph.** A force-directed map of notes and the bookmarks they link to, with an option to show all bookmarks grouped by folder.
   Zoom buttons and a keyboard-reachable node list (Tab, then Enter to open).
 - **Calendar.** Read-only iCal (ICS) feeds from Google, iCloud, Outlook or anything else, refreshed every 30 minutes.

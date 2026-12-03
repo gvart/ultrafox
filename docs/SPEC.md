@@ -181,6 +181,32 @@ A glass dashboard over a wallpaper (gradient presets or the user's own image):
   an event opens its meeting link ("Join call") or, without one, the home page.
 - Results appear within 50 ms of a keystroke with 10k bookmarks and history entries (searches are debounced and cached per session).
 
+### 5.1 Capture to Inbox
+
+Saves the current page, a link or the selected text to one running note titled **Inbox** (`lib/capture.js`, pure).
+- **Note:** found by normalised title, so a renamed or deleted Inbox is created again on the next capture. Newest entries go
+  at the top, under the first line when that is a heading. Captures run one at a time, so two quick ones can't create "Inbox (2)".
+  If the Inbox is open on Home, a capture shows up at once; with unsaved typing, the next save merges both (`lib/merge.js`:
+  changes to different parts of the note are both applied, otherwise the typed text is kept and the new lines are put back on top).
+- **Entry:** `- [Page title](https://url) · 3 Dec 14:05` (year only when not the current one), then, with a selection, each of its lines as a quoted paragraph
+  (`> …`, separated by bare `>` lines, capped at 2000 characters). Brackets in titles become parentheses (the link syntax can't
+  escape `]`), `(`, `)` and spaces in URLs are percent-encoded, and other Markdown in titles and quotes is backslash-escaped,
+  so page text never becomes `[[links]]`, emphasis or headings. Pages that can't be linked (`about:` and similar) are
+  written as ``- Title · `about:…` · date``. UltraFox's own pages (Home, settings) are not captured: a "Nothing to capture here"
+  toast shows instead.
+- **Entry points:**
+  1. Spotlight actions **Capture to Inbox** and, when the page has a selection, **Capture selection to Inbox** (also offered
+     first among the commands of the empty launcher). Whether there is a selection is checked once per open. A ✓ toast shows
+     in the panel, then Spotlight closes.
+  2. The context menu item **Capture to UltraFox Inbox** (`menus` permission) on pages, links and selections. On a link it
+     captures the link's target; otherwise the selection as a quote, otherwise the page.
+  3. The `capture-to-inbox` command, `Alt+Shift+K` (⌥⇧K) by default: the page, plus the selection if there is one.
+  The context menu and the command show a small toast on the page (top centre, auto-hides after 1.5 s, no motion with
+  `prefers-reduced-motion`), injected through `activeTab` + `scripting` and styled through CSSOM.
+- **Selection** is read with `scripting.executeScript` (`getSelection()` in the top frame), which keeps line breaks.
+  On pages that can't be scripted, capture falls back to URL and title (the context menu's `selectionText` is used when
+  available) and no page toast is shown.
+
 ## 6. Settings (`options_ui` page)
 Calendar feeds, wallpaper, accent colour, which home panels to show, whether to colour Firefox to match, notes export,
 import and backup (a JSON snapshot), a note about the shortcut, and the one-line theme installer with a Copy button.

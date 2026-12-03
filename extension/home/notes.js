@@ -1,5 +1,6 @@
 // Notes panel: list, editor/preview, [[ autocomplete, backlinks.
-import { listNotes, createNote, saveNote, deleteNote } from '../lib/store.js';
+import { listNotes, getNote, createNote, saveNote, deleteNote } from '../lib/store.js';
+import { mergeEdits } from '../lib/merge.js';
 import { buildLinkIndex } from '../lib/wikilinks.js';
 import { fuzzyMatch } from '../lib/fuzzy.js';
 import { noteExcerpt, inlineSegments } from '../lib/markdown.js';
@@ -32,6 +33,7 @@ export function initNotes({ getBookmarks, openUrl }) {
   let mode = 'read';
   let saveTimer = 0;
   let filter = '';
+  let base = null; // the stored body the editor's text is based on; differs from current.body while unsaved
 
   const bookmarksById = () => new Map(getBookmarks().map((b) => [b.id, b]));
 
@@ -46,11 +48,22 @@ export function initNotes({ getBookmarks, openUrl }) {
     if (current) {
       const fresh = notes.find((n) => n.id === current.id);
       if (!fresh) { current = null; showNote(notes[0] || null); return; }
-      // Only take external edits when the user isn't typing in this note.
-      if (document.activeElement !== ed && document.activeElement !== titleInput && fresh.updated !== current.updated) {
+      // Edits made elsewhere (e.g. Capture to Inbox) never overwrite unsaved typing, and typing never drops them:
+      // with nothing unsaved they are shown at once, otherwise the next save merges both.
+      const typing = document.activeElement === ed || document.activeElement === titleInput;
+      const external = fresh.updated > current.updated && fresh.body !== base;
+      const unsaved = current.body !== base;
+      if (!typing && !unsaved && fresh.updated > current.updated) {
         current = fresh;
         showNote(fresh, { keepMode: true });
-      } else current = { ...fresh, body: current.body, title: current.title };
+      } else if (external && !unsaved) {
+        base = fresh.body;
+        current = { ...fresh, title: current.title };
+        setEditorText(fresh.body);
+      } else {
+        if (external) queueSave();
+        current = { ...fresh, body: current.body, title: current.title };
+      }
       renderBacklinks();
     }
   }
@@ -155,6 +168,7 @@ export function initNotes({ getBookmarks, openUrl }) {
 
   function showNote(note, { keepMode = false, mode: m } = {}) {
     current = note ? { ...note } : null;
+    base = note?.body ?? null;
     titleInput.value = note?.title || '';
     ed.value = note?.body || '';
     titleInput.disabled = ed.disabled = !note;
@@ -184,16 +198,39 @@ export function initNotes({ getBookmarks, openUrl }) {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(flush, 500);
   }
-  async function flush() {
+  // Saves run one at a time; each re-reads the stored note and merges in edits made elsewhere since it was loaded.
+  let saving = Promise.resolve();
+  function flush() {
     clearTimeout(saveTimer);
+    return (saving = saving.then(save, save));
+  }
+  async function save() {
     if (!current) return;
-    const stored = notes.find((n) => n.id === current.id);
+    const stored = await getNote(current.id);
+    if (stored && stored.body !== base) setEditorText(mergeEdits(base ?? '', current.body, stored.body));
+    if (stored) base = stored.body;
     if (stored && stored.body === current.body && stored.title === current.title) return;
+    base = current.body;
     const saved = await saveNote({ id: current.id, title: current.title, body: current.body });
     current.updated = saved.updated;
     if (saved.title !== current.title && document.activeElement !== titleInput) titleInput.value = saved.title;
     current.title = saved.title;
     await reload();
+  }
+
+  /** Replace the editor text, keeping the caret on the same text (shifted past anything inserted before it). */
+  function setEditorText(body) {
+    current.body = body;
+    if (ed.value !== body) {
+      const old = ed.value, { selectionStart: s, selectionEnd: e, scrollTop } = ed;
+      let p = 0;
+      while (p < old.length && old[p] === body[p]) p++;
+      const d = body.length - old.length;
+      ed.value = body;
+      ed.setSelectionRange(s >= p ? s + d : s, e >= p ? e + d : e);
+      ed.scrollTop = scrollTop;
+    }
+    if (mode === 'read') renderPreview();
   }
 
   ed.addEventListener('input', () => { if (!current) return; current.body = ed.value; queueSave(); updateSuggest(); });

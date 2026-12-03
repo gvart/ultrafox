@@ -126,3 +126,37 @@ kbd {
 #results { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--uf-text-dim) 30%, transparent) transparent; }
 
 @media (prefers-reduced-motion: reduce) { .panel { animation: none; } }
+
+/* Capture to Inbox: brief confirmation before Spotlight closes. */
+.capture-toast {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px 8px 10px;
+  border-radius: 999px;
+  font-weight: 500;
+  white-space: nowrap;
+  background: Canvas;
+  border: 1px solid var(--uf-glass-border);
+  box-shadow: var(--uf-shadow-lg);
+  animation: toast-in 160ms ease-out;
+}
+.capture-toast span {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--uf-accent-strong);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, -50%) scale(.96); } }
+.panel.captured > :not(.capture-toast) { opacity: .3; transition: opacity 160ms ease; }
+@media (prefers-reduced-motion: reduce) { .capture-toast { animation: none; } }
+.capture-toast span.nothing { background: var(--uf-text-dim); }

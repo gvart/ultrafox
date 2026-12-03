@@ -132,7 +132,7 @@ function noteSnippet(it, q) {
   return { ...rest, subtitle, subMatch: [pre.length + i - from, q.length] };
 }
 
-async function search(raw, originTabId) {
+async function search(raw, originTabId, hasSelection) {
   const { kinds, q } = parseQuery(raw);
   const want = (k) => !kinds || kinds.includes(k);
   const sources = await Promise.all([
@@ -141,7 +141,7 @@ async function search(raw, originTabId) {
     want('bookmark') ? bookmarkItems() : [],
     want('history') && q.trim() ? historyItems(q.trim()) : [],
     want('event') && q.trim() ? eventItems() : [],
-    want('action') ? ACTIONS : [],
+    want('action') ? [...ACTIONS, ...captureActions(hasSelection)] : [],
   ]);
   // The tab you're on is never a useful result.
   const items = sources.flat().filter((it) => (!kinds || kinds.includes(it.kind)) && !(it.kind === 'tab' && it.id === originTabId));
@@ -153,6 +153,7 @@ async function search(raw, originTabId) {
       ...items.filter((i) => i.kind === 'tab').sort(byRecent).filter((t) => !seen.has(t.url) && seen.add(t.url)).slice(0, 3),
       ...items.filter((i) => i.kind === 'group').slice(0, 4),
       ...items.filter((i) => i.kind === 'note').sort(byRecent).slice(0, 2).map((it) => noteSnippet(it, '')),
+      ...items.filter((i) => i.id === 'capture-selection'),
       ...ACTIONS.filter((a) => ['new-note', 'graph'].includes(a.id)),
     ];
   }
@@ -219,7 +220,7 @@ async function openItem(item, { originTabId, newTab }) {
 
 browser.runtime.onMessage.addListener((msg, sender) => {
   switch (msg?.type) {
-    case 'search': return search(msg.q || '', msg.originTabId ?? sender.tab?.id);
+    case 'search': return search(msg.q || '', msg.originTabId ?? sender.tab?.id, !!msg.hasSelection);
     case 'open': {
       const originTabId = msg.originTabId ?? sender.tab?.id;
       return openItem(msg.item, { originTabId, newTab: !!msg.newTab }).then(() => true);
@@ -268,3 +269,89 @@ async function applyBrowserTheme(dark) {
 }
 browser.runtime.onStartup.addListener(() => applyBrowserTheme());
 browser.runtime.onInstalled.addListener(() => applyBrowserTheme());
+
+// ───────────── Capture to Inbox (SPEC §5.1) ─────────────
+// Spotlight actions, a context-menu item and the capture-to-inbox command append to the "Inbox" note.
+import { createNote, saveNote } from './lib/store.js';
+import { normTitle } from './lib/wikilinks.js';
+import { INBOX_TITLE, buildEntry, insertEntry } from './lib/capture.js';
+import { pageToast } from './shared/toast.js';
+
+const CAPTURE_MENU = 'capture-to-inbox';
+
+function captureActions(hasSelection) {
+  return [
+    ...(hasSelection ? [{ kind: 'action', id: 'capture-selection', title: 'Capture selection to Inbox', subtitle: 'Quote the selected text in your Inbox note' }] : []),
+    { kind: 'action', id: 'capture-page', title: 'Capture to Inbox', subtitle: 'Add a link to this page to your Inbox note' },
+  ];
+}
+
+/** Selected text in the tab's top frame; "" when there is none or the page can't be scripted. */
+async function pageSelection(tabId) {
+  try {
+    const [res] = await browser.scripting.executeScript({ target: { tabId }, func: () => getSelection().toString() });
+    return res && !res.error ? res.result || '' : '';
+  } catch { return ''; }
+}
+
+// UltraFox's own pages (Home, settings) are never captured.
+const ownPage = (url) => !!url?.startsWith(browser.runtime.getURL(''));
+
+// One capture at a time, so two quick first captures don't create "Inbox" and "Inbox (2)".
+// Resolves to false when there was nothing to capture.
+let captureQueue = Promise.resolve();
+function captureToInbox({ url, title, selection }) {
+  if (ownPage(url)) return Promise.resolve(false);
+  const run = captureQueue.then(async () => {
+    const entry = buildEntry({ url, title, selection, date: new Date() });
+    const inbox = (await listNotes()).find((n) => normTitle(n.title) === normTitle(INBOX_TITLE));
+    if (inbox) await saveNote({ ...inbox, body: insertEntry(inbox.body, entry) });
+    else await createNote(INBOX_TITLE, insertEntry('', entry));
+    return true;
+  });
+  captureQueue = run.catch(() => {});
+  return run;
+}
+
+async function captureTab(tab, withSelection) {
+  const selection = withSelection && !ownPage(tab.url) ? await pageSelection(tab.id) : '';
+  return captureToInbox({ url: tab.url, title: tab.title, selection });
+}
+
+// Feedback after a context-menu or shortcut capture. Home shows it itself (extension pages can't be scripted).
+async function showPageToast(tab, ok) {
+  const text = ok ? 'Captured to Inbox' : 'Nothing to capture here';
+  if (ownPage(tab.url)) return browser.tabs.sendMessage(tab.id, { type: 'capture-toast', text, ok }).catch(() => {});
+  try { await browser.scripting.executeScript({ target: { tabId: tab.id }, func: pageToast, args: [text, ok] }); } catch { /* privileged page: no toast */ }
+}
+
+browser.runtime.onMessage.addListener((msg, sender) => {
+  const tabId = msg?.originTabId ?? sender.tab?.id;
+  if (msg?.type === 'capture-has-selection') return pageSelection(tabId).then((s) => !!s.trim());
+  if (msg?.type === 'capture') return browser.tabs.get(tabId).then((tab) => captureTab(tab, !!msg.selection));
+  return undefined;
+});
+
+browser.commands.onCommand.addListener(async (command) => {
+  if (command !== 'capture-to-inbox') return;
+  const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+  if (!tab) return;
+  showPageToast(tab, await captureTab(tab, true));
+});
+
+// Right-clicking a link captures its target; otherwise the selection (as a quote) or the page.
+browser.menus.onClicked.addListener(async (info, tab) => {
+  if (info.menuItemId !== CAPTURE_MENU || !tab) return;
+  let ok;
+  if (info.linkUrl) ok = await captureToInbox({ url: info.linkUrl, title: info.linkText || info.linkUrl, selection: '' });
+  else if (info.selectionText && !ownPage(tab.url)) ok = await captureToInbox({ url: tab.url, title: tab.title, selection: (await pageSelection(tab.id)) || info.selectionText });
+  else ok = await captureTab(tab, false);
+  showPageToast(tab, ok);
+});
+
+async function createCaptureMenu() {
+  await browser.menus.remove(CAPTURE_MENU).catch(() => {});
+  browser.menus.create({ id: CAPTURE_MENU, title: 'Capture to UltraFox Inbox', contexts: ['page', 'link', 'selection'] });
+}
+browser.runtime.onInstalled.addListener(createCaptureMenu);
+browser.runtime.onStartup.addListener(createCaptureMenu);

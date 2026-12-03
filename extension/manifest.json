@@ -34,7 +34,8 @@
     "alarms",
     "activeTab",
     "scripting",
-    "search"
+    "search",
+    "menus"
   ],
   "optional_host_permissions": [
     "https://*/*",
@@ -57,6 +58,13 @@
         "mac": "Alt+K"
       },
       "description": "Open Spotlight search"
+    },
+    "capture-to-inbox": {
+      "suggested_key": {
+        "default": "Alt+Shift+K",
+        "mac": "Alt+Shift+K"
+      },
+      "description": "Capture the page or selection to the Inbox note"
     }
   },
   "web_accessible_resources": [
