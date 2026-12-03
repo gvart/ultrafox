@@ -41,8 +41,8 @@ export function initNotes({ getBookmarks, openUrl }) {
     index = buildLinkIndex(notes, getBookmarks());
   }
 
-  async function reload() {
-    notes = await listNotes();
+  async function reload(list) {
+    notes = await (list || listNotes());
     rebuildIndex();
     renderList();
     if (current) {
@@ -345,8 +345,9 @@ export function initNotes({ getBookmarks, openUrl }) {
   });
 
   return {
-    async start(hash) {
-      await reload();
+    /** list: an optional listNotes() already in flight. */
+    async start(hash, list) {
+      await reload(list);
       const m = /^#note=(.+)$/.exec(hash);
       if (hash === '#new') return newNote();
       if (m && notes.some((n) => n.id === decodeURIComponent(m[1]))) return openNote(decodeURIComponent(m[1]));

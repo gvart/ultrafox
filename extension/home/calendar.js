@@ -21,17 +21,18 @@ export function initCalendar() {
   const monthFmt = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
   const dowFmt = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
 
-  async function load() {
+  async function load(settings) {
     // Build into locals and assign at the end: overlapping loads (several storage changes at once) must not
     // push into the same array, or every event shows twice.
-    const { feeds: nextFeeds } = await getSettings();
+    const { feeds: nextFeeds } = settings || await getSettings();
+    const caches = await Promise.all(nextFeeds.map((feed) => getFeedCache(feed.id)));
     const nextParsed = [];
     const errors = [];
-    for (const feed of nextFeeds) {
-      const cache = await getFeedCache(feed.id);
+    nextFeeds.forEach((feed, i) => {
+      const cache = caches[i];
       if (cache?.error) errors.push(`${feed.name}: ${cache.error}`);
       nextParsed.push({ feed, events: cache?.events || [] });
-    }
+    });
     feeds = nextFeeds;
     parsed = nextParsed;
     $('cal-warning').hidden = !errors.length;
