@@ -82,11 +82,12 @@ workspace, keeps the window), `widget.macos.titlebar-blend-mode.behind-window=tr
 |---|---|
 | `ultrafox.menu.ai` | `context-ask-chat`, `context-create-aitab`, `context-openlinksmartwindow`, `context-previewlink`, `context-visual-search`, `context-use-mini-window`, `context-translate-selection`, `context-turn-on-highlight-menu` |
 | `ultrafox.menu.send` | `context-sendpagetodevice`, `context-sendlinktodevice`, `context-sendimage`, `context-sendvideo`, `context-sendaudio` |
-| `ultrafox.menu.keyboard` | `context-navigation` (Windows/Linux), `context-back`, `context-forward`, `context-reload`, `context-stop`, `context-bookmarkpage`, `context-savepage`, `context-take-screenshot`, `context-undo`, `context-redo`, `context-cut`, `context-copy`, `context-paste`, `context-paste-no-formatting`, `context-delete`, `context-selectall`, `context-print-selection` |
+| `ultrafox.menu.keyboard` | `context-bookmarkpage` (also the star in the Windows/Linux icon row), `context-savepage`, `context-take-screenshot`, `context-undo`, `context-redo`, `context-cut`, `context-copy`, `context-paste`, `context-paste-no-formatting`, `context-delete`, `context-selectall`, `context-print-selection` |
 | `ultrafox.menu.page` | `context-viewpartialsource-selection`, `context-viewimageinfo`, `context-viewimagedesc`, `context-setDesktopBackground`, `context-bidi-text-direction-toggle`, `context-bidi-page-direction-toggle`, `frame`, `context-media-playbackrate`, `context-media-loop`, `context-media-hidecontrols`, `context-media-showcontrols`, `context-media-eme-learnmore`, `context-copy-link-to-highlight`, `context-copy-clean-link-to-highlight` |
 | `ultrafox.menu.links` | `context-openlinkincurrent`, `context-openlinkincontainertab`, `context-openlinkinusercontext-menu`, `context-openlink`, `context-openlinkprivate`, `context-savelink`, `context-stripOnShareLink` |
 | `ultrafox.menu.tabs` | `context_askChat`, `context_askChatSummarize`, `context_createAITab`, `context_bookmarkTab`, `context_bookmarkSelectedTabs`, `context_moveTabOptions`, `context_reopenInContainer`, `context_selectAllTabs`, `context_shareSelectedTabs`, `.share-tab-url-item` (macOS Share), `context_sendTabToDevice`, `context_closeDuplicateTabs`, `context_undoCloseTab` |
 
+- Back, Forward, Reload and Stop (`context-navigation` on Windows/Linux, text items on macOS) are never hidden.
 - Separators: Firefox's `showHideSeparators` only sees the `hidden` attribute, so CSS-hidden items would strand
   separators. Each separator whose group (the items back to the previous separator) can be emptied by our hiding is
   hidden explicitly, under the same prefs, and the last one is hidden when nothing visible follows (add-on items count).

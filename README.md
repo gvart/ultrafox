@@ -102,13 +102,13 @@ To change the look, edit the variables at the top of `theme/userChrome.css`:
 #### Right-click menus
 The theme restyles the page and tab right-click menus as glass cards and hides rarely used items. Each group comes back
 with a pref: open `about:config`, search the name, set it to `true`. It applies right away. *Settings → Right-click menus*
-lists the same groups with Copy buttons.
+lists the same groups with Copy buttons. Back, Forward and Reload always stay.
 
 | Pref | Brings back |
 |---|---|
 | `ultrafox.menu.ai` | Ask an AI chatbot, AI tab, Translate selection, Google Lens, link preview, Mini Window |
 | `ultrafox.menu.send` | Send page, link or image to a device; Email image |
-| `ultrafox.menu.keyboard` | Back, Forward, Reload, Undo, Cut, Copy, Paste, Select All, Bookmark and Save page, Take Screenshot |
+| `ultrafox.menu.keyboard` | Undo, Cut, Copy, Paste, Select All, Bookmark and Save page, Take Screenshot |
 | `ultrafox.menu.page` | Set as desktop background, This Frame, playback speed and loop, View selection source, text direction, Copy link to highlight |
 | `ultrafox.menu.links` | Open link in this tab, a new window, a private window or a container; Save link; Copy clean link |
 | `ultrafox.menu.tabs` | Tab menu: Bookmark, Move, Share, Send, Select all tabs, Reopen in container, Close duplicates, Reopen closed tab, AI |
