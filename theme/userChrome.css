@@ -154,6 +154,30 @@
   border-radius: var(--uf-radius) !important;
 }
 
+/* Fullscreen: the page fills the screen. Window fullscreen keeps the bars (Firefox still reveals the top
+   one on hover); a fullscreen video or page (DOM fullscreen) gets the whole screen, on black. */
+:root:is([sizemode="fullscreen"], [inDOMFullscreen]) {
+  #tabbrowser-tabbox {
+    margin: 0 !important;
+  }
+  #tabbrowser-tabpanels > .deck-selected,
+  .browserSidebarContainer,
+  .browserStack > browser {
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+}
+:root[inDOMFullscreen] {
+  &, body {
+    background: #000 !important;
+  }
+  #tabbrowser-tabpanels[splitview] .split-view-panel.deck-selected,
+  #tabbrowser-tabpanels[splitview] .split-view-panel > .browserContainer {
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+}
+
 /* ───────────────────────── Split view ─────────────────────────
    Two page cards with the frame's gap between them; the active one wears a thin accent ring. */
 #tabbrowser-tabpanels[splitview] .split-view-panel.split-view-panel-active {

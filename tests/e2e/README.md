@@ -25,7 +25,7 @@ the mapping after an add-on reload, the tab-strip button and its popup, Spotligh
 python3 tests/e2e/tabs.py /tmp/ultrafox-tabs [dark]
 ```
 
-`theme.py` checks the userChrome.css theme on its own (closing a tab with a real click on its close button):
+`theme.py` checks the userChrome.css theme on its own (closing a tab with a real click on its close button, video and window fullscreen):
 ```sh
 python3 tests/e2e/theme.py /tmp/ultrafox-theme [dark]
 ```

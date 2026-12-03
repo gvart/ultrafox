@@ -51,6 +51,9 @@ the URL-bar clutter (tracking-protection label, page-action buttons until hover)
   then slides in on hover or when the URL bar has focus.
 - When the URL bar is empty and unfocused (new tab, UltraFox Home) it turns transparent with no placeholder,
   so the page's own search is the one you see. Toolbar buttons other than back/forward fade in on nav-bar hover.
+- **Fullscreen:** in window fullscreen the page loses its gap, corners and shadow but the bars stay (Firefox's own
+  hide-and-reveal of the top bar still works). A fullscreen video or page (`[inDOMFullscreen]`) fills the screen on
+  black, with no tab strip or toolbar.
 
 ### 2.4 `user.js` (prefs applied on every start)
 `toolkit.legacyUserProfileCustomizations.stylesheets=true`, `browser.tabs.groups.enabled=true`,

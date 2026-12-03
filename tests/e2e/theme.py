@@ -38,4 +38,46 @@ check('tabs take their normal width once the mouse moves',
       m.js("return gBrowser.visibleTabs.every(t => !t.style.maxWidth) && !gBrowser.tabContainer.hasAttribute('using-closing-tabs-spacer')"), m.js(TABS))
 m.js("while (gBrowser.tabs.length > 1) gBrowser.removeTab(gBrowser.tabs.at(-1), {animate:false})")
 
+# ── fullscreen ──
+# Fullscreen without a user gesture, and without the enter/leave fades.
+m.js("""Services.prefs.setBoolPref('full-screen-api.allow-trusted-requests-only', false);
+Services.prefs.setCharPref('full-screen-api.transition-duration.enter', '0 0');
+Services.prefs.setCharPref('full-screen-api.transition-duration.leave', '0 0');
+Services.prefs.setIntPref('full-screen-api.warning.timeout', 0);
+const P=Services.scriptSecurityManager.getSystemPrincipal();
+gBrowser.selectedTab=gBrowser.addTab('data:text/html,<body style="margin:0"><video id=v style="width:100%25;height:100%25;background:%23000"></video>', {triggeringPrincipal:P});""")
+time.sleep(1.5)
+GEOM = """const r=s=>{const e=document.querySelector(s); if(!e) return null; const b=e.getBoundingClientRect(); return [Math.round(b.x),Math.round(b.y),Math.round(b.width),Math.round(b.height)]};
+const card=document.querySelector('#tabbrowser-tabpanels > .deck-selected'), cs=getComputedStyle(card);
+return {win:[innerWidth, innerHeight], stack:r('#tabbrowser-tabpanels > .deck-selected .browserStack'), tabbox:r('#tabbrowser-tabbox'),
+  toolbox:r('#navigator-toolbox'), tabs:r('#TabsToolbar'), radius:cs.borderTopLeftRadius, shadow:cs.boxShadow,
+  bg:getComputedStyle(document.body).backgroundColor}"""
+def handles():
+    h = m.cmd("WebDriver:GetWindowHandles"); return h.get("value", h) if isinstance(h, dict) else h
+m.ctx('content'); m.cmd("WebDriver:SwitchToWindow", {"handle": handles()[-1], "focus": True})
+m.js("const d=arguments[0]; document.getElementById('v').requestFullscreen().then(()=>d(1), e=>d(String(e)))", async_=True)
+time.sleep(2)
+m.ctx('chrome'); g = m.js(GEOM)
+check('video fullscreen: the page fills the whole screen', g['stack'] == [0, 0] + g['win'], g)
+check('video fullscreen: no corners, shadow, tab strip or toolbar',
+      g['radius'] == '0px' and g['shadow'] == 'none' and not g['tabs'][2] and not g['toolbox'][3], g)
+m.shot(f'{OUT}/fullscreen-video.png')
+m.ctx('content'); m.js("document.exitFullscreen()"); time.sleep(2)
+m.ctx('chrome')
+m.js("Services.prefs.setBoolPref('browser.fullscreen.autohide', true); window.fullScreen = true"); time.sleep(2.5)  # macOS default: toolbars stay
+g = m.js(GEOM)
+check('window fullscreen: no frame gap, tab strip kept',
+      g['tabbox'][0] == 0 and g['tabbox'][2] == g['win'][0] and g['radius'] == '0px' and g['tabs'][2] == g['win'][0], g)
+m.shot(f'{OUT}/fullscreen-window.png')
+m.js("gBrowser.selectedBrowser.focus(); FullScreen.hideNavToolbox()"); time.sleep(1)
+hidden = m.js(GEOM)
+m.js("FullScreen.showNavToolbox()"); time.sleep(1)
+shown = m.js(GEOM)
+check('window fullscreen: the top bar still hides and comes back',
+      hidden['toolbox'][1] + hidden['toolbox'][3] <= 1 and shown['toolbox'][1] == 0 and shown['toolbox'][3] > 20, (hidden['toolbox'], shown['toolbox']))
+m.js("window.fullScreen = false"); time.sleep(2.5)
+g = m.js(GEOM)
+check('back from fullscreen the page is a card again', g['tabbox'][0] > 0 and g['radius'] != '0px', g)
+m.js("gBrowser.removeTab(gBrowser.selectedTab, {animate:false})")
+
 print('done', OUT, f"{sum(checks.values())}/{len(checks)} passed")
