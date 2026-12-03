@@ -58,6 +58,27 @@ the URL-bar clutter (tracking-protection label, page-action buttons until hover)
   `--uf-accent`, `--uf-tabbar-height`) are the only knobs. Light and dark follow `prefers-color-scheme`.
 - **Compact mode** (opt-in, Zen-style): set `--uf-autohide-nav: 1` and the nav-bar collapses to 4 px,
   then slides in on hover or when the URL bar has focus.
+- **Tab groups** are Firefox's own (`browser.tabs.groups.enabled`; checked on 161 with `browser.nova.enabled` at its
+  default `true`). Firefox does all the behaviour, the theme only styles it, so nothing here can break a drag:
+  - *Make one:* hold a tab 20–80 % over an ungrouped tab for `browser.tabs.dragDrop.createGroup.delayMS` (240 ms) and drop.
+    Firefox marks the target with `[dragover-groupTarget]` on its `.tab-background` and `[movingtab-group]` on `#tabbrowser-tabs`;
+    the theme rings it in `--dragover-tab-group-color` (its quiet tab backgrounds used to wipe the cue out) and makes the
+    held tab solid so the ring doesn't show through it. The group editor then opens to name it and pick one of nine colours.
+  - *Fold:* a click on the label toggles `tab-group[collapsed]`. A folded group keeps its active tab and a "+N" count.
+  - *Take a tab out:* drag it past the group's end (it lands right after the group) or anywhere else; drop a tab on a folded
+    label to add it (the label gets a 3 px ring). Drag the label to move the whole group.
+  - *Edit:* right-click the label (same editor: name, colour, new tab in group, move to new window, ungroup, save and close, delete).
+  - *Look:* the label is a 22 px pill: a 16 % tint of `--tab-group-color` with coloured text when open, solid
+    `--tab-group-background-color` with `--tab-group-text-color` when folded (each a `light-dark()` pair Firefox sets on
+    `<tab-group>`). Open groups' tabs get a 7 % wash of the colour and Firefox's 2 px line beneath. The editor is a rounded,
+    94 % opaque card like the right-click menus, with round swatches ringed in their own colour.
+  - *Animation:* folding and unfolding takes 200 ms, easing out. The theme only overrides `--tab-width-transition` inside
+    `tab-group` (Firefox's min/max-width transition, 100 ms elsewhere) and slides/fades each tab's `.tab-stack` towards the
+    label. It never sets `max-width` itself nor transitions it inside a tab: Firefox removes a closing tab on its
+    `max-width` `transitionend`. With `prefers-reduced-motion: reduce` there is no transition at all.
+  - Resting on a folded label opens Firefox's preview of its tabs; Firefox anchors it below the label, so in a window
+    with room under it, it opens below the strip (it flips above when the screen ends there).
+  - Popups (the editor, menus) aren't part of Marionette window screenshots; `groups.py` checks the editor through its computed styles.
 - When the URL bar is empty and unfocused (new tab, UltraFox Home) it turns transparent with no placeholder,
   so the page's own search is the one you see. Toolbar buttons other than back/forward fade in on nav-bar hover.
 - **Fullscreen:** in window fullscreen the page loses its gap, corners and shadow but the bars stay (Firefox's own
@@ -127,7 +148,8 @@ tabs is one chip in the bottom strip.
 
 ### 2.6 Acceptance
 - [ ] In a clean profile, after install, tabs and groups sit at the bottom; menu bar, bookmarks bar and Firefox View are gone.
-- [ ] Creating, collapsing, renaming and drag-reordering a tab group works in the bottom strip.
+- [x] Creating (by drag), collapsing, renaming, recolouring and drag-reordering a tab group works in the bottom strip
+  (`tests/e2e/groups.py`, light and dark, on 161).
 - [ ] Fullscreen, private windows and the customize mode still work (no element is stranded off-screen).
 - [ ] Running install twice and then uninstall leaves the profile byte-identical to before.
 
@@ -331,6 +353,8 @@ import and backup (a JSON snapshot), a note about the shortcut, and the one-line
   deleting moves its tabs to the previous workspace (the next one for the first) and never closes tabs. The last workspace can't be deleted.
 - **Tab groups** belong to the workspace of their tabs; moving a tab to another workspace takes it out of its group.
   Firefox keeps a group's label when all its tabs are hidden, so the theme hides labels of groups with no visible tab.
+  Known gap: the tab menu's *Add tab to group* lists every group in the window, hidden ones included; adding a tab to
+  another workspace's group makes the group span both (its label shows in each). Fixing it needs a `groupId` listener.
 - **Spotlight:** the Tabs section lists the current workspace's tabs first; tabs from other workspaces are labelled
   (`💼 Work · example.com`), and opening one switches to its workspace. The empty-query launcher shows only current-workspace tabs.
 - **Last visible tab:** with Firefox's default `browser.tabs.closeWindowWithLastTab`, closing a window's last *visible* tab

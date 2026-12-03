@@ -573,34 +573,170 @@
   opacity: 0.7;
 }
 
-/* Tab groups: identity lives in the label chip and Firefox's group underline; tabs stay quiet. */
-.tab-group-label {
-  border-radius: 8px !important;
-}
-/* Group labels: tinted chip with coloured text — quieter than the selected tab */
-.tab-group-label {
-  background-color: color-mix(in srgb, var(--tab-group-color) 22%, transparent) !important;
-  color: color-mix(in srgb, var(--tab-group-color) 80%, var(--uf-text)) !important;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tab-group-color) 35%, transparent) !important;
-}
-tab-group[collapsed] .tab-group-label {
-  background-color: var(--tab-group-color) !important;
-  color: var(--tab-group-color-invert) !important;
-}
 @media (prefers-color-scheme: dark) {
-  .tab-group-label {
-    color: color-mix(in srgb, var(--tab-group-color) 75%, #fff) !important;
-  }
   .tabbrowser-tab[selected] .tab-background {
     background: rgba(255, 255, 255, 0.17) !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 6px rgba(0, 0, 0, 0.35) !important;
   }
 }
-tab-group .tab-group-line {
-  border-radius: 2px !important;
+
+/* ───────────────────────── Tab groups ─────────────────────────
+   Firefox's own groups: drag a tab onto another to make one, click the label to fold it, drag tabs out,
+   right-click the label for its name and colour. Firefox sets the colours on <tab-group>: --tab-group-color,
+   --tab-group-background-color (+ -hover) and --tab-group-text-color, each a light-dark() pair. */
+
+/* The label: a pill in the group's colour. Open: a soft tint with coloured text; folded: solid. */
+#tabbrowser-tabs[orient="horizontal"] .tab-group-label {
+  min-width: 22px !important;
+  min-height: 22px !important;
+  line-height: 22px !important;
+  padding-inline: 10px !important;
+  border-radius: 11px !important;
+  font-size: 11.5px !important;
+  letter-spacing: 0.01em !important;
+  background-color: color-mix(in srgb, var(--tab-group-color) 16%, transparent) !important;
+  color: color-mix(in srgb, var(--tab-group-color) 82%, var(--uf-text)) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tab-group-color) 30%, transparent) !important;
+  outline: none !important;
+  /* Its colours swap at once when folding: blended half way, the text would vanish into the fill. */
+  transition: box-shadow 150ms ease-out !important;
+  &:hover {
+    background-color: color-mix(in srgb, var(--tab-group-color) 26%, transparent) !important;
+  }
+}
+#tabbrowser-tabs[orient="horizontal"] tab-group[collapsed] > .tab-group-label-container .tab-group-label {
+  background-color: var(--tab-group-background-color) !important;
+  color: var(--tab-group-text-color) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 1px 3px color-mix(in srgb, var(--tab-group-color) 40%, transparent) !important;
+  &:hover {
+    background-color: var(--tab-group-background-color-hover) !important;
+  }
+}
+/* Keyboard focus (arrow keys in the strip) still shows */
+#tabbrowser-tabs[tablist-has-focus] .tab-group-label.tablist-keyboard-focus {
+  outline: var(--focus-outline) !important;
+  outline-offset: 2px !important;
+}
+/* The hover highlight around a folded label would be a square behind the pill */
+#tabbrowser-tabs[orient="horizontal"] tab-group .tab-group-label-hover-highlight {
+  background: none !important;
+  box-shadow: none !important;
+}
+@media (prefers-color-scheme: dark) {
+  #tabbrowser-tabs[orient="horizontal"] .tab-group-label {
+    background-color: color-mix(in srgb, var(--tab-group-color) 20%, transparent) !important;
+    color: color-mix(in srgb, var(--tab-group-color) 85%, #fff) !important;
+  }
 }
 
-/* Tab context menus / group panels open upward naturally; nothing to do. */
+/* Tabs of an open group: a faint wash of its colour and a thin line beneath, so they read as one set. */
+tab-group:not([collapsed]) > .tabbrowser-tab:not([selected], [multiselected], :hover) > .tab-stack > .tab-background {
+  background: color-mix(in srgb, var(--tab-group-color) 7%, transparent) !important;
+}
+tab-group:not([collapsed]) > .tabbrowser-tab:not([selected], [multiselected]):hover > .tab-stack > .tab-background {
+  background: color-mix(in srgb, var(--tab-group-color) 13%, transparent) !important;
+}
+#tabbrowser-tabs[orient="horizontal"] tab-group {
+  .tab-group-line {
+    height: 2px !important;
+    border-radius: 1px !important;
+    opacity: 0.75;
+  }
+  > .tab-group-label-container::after {
+    opacity: 0.75;
+  }
+}
+
+/* Folding and unfolding: the tabs slide out of / back into the label and fade, ~200 ms, easing out.
+   Only the width transition variable changes (never max-width itself, nor a transition on max-width inside a tab:
+   Firefox finishes closing a tab on its max-width transitionend). */
+tab-group[collapsed] > .tabbrowser-tab:not([visuallyselected], [multiselected]) > .tab-stack {
+  opacity: 0;
+  transform: translateX(-14px) scale(0.96);
+  &:-moz-locale-dir(rtl) {
+    transform: translateX(14px) scale(0.96);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #tabbrowser-tabs[orient="horizontal"] tab-group {
+    --tab-width-transition: min-width 200ms cubic-bezier(0.2, 0.8, 0.2, 1), max-width 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    > .tabbrowser-tab > .tab-stack {
+      transition: opacity 200ms ease-out, transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+  }
+}
+
+/* Drag-to-group feedback. Firefox marks the tab (or collapsed group label) a held tab will group with by
+   [dragover-groupTarget] and colours it with --dragover-tab-group-color; the quiet tab backgrounds above wiped that out. */
+#tabbrowser-tabs[movingtab-group] .tabbrowser-tab > .tab-stack > .tab-background[dragover-groupTarget] {
+  background: color-mix(in srgb, var(--dragover-tab-group-color) 16%, transparent) !important;
+  box-shadow: inset 0 0 0 2px var(--dragover-tab-group-color) !important;
+}
+#tabbrowser-tabs[movingtab-group] .tabbrowser-tab:is([selected], [multiselected]) > .tab-stack > .tab-background {
+  background: light-dark(#fff, rgb(58, 58, 78)) !important;  /* solid: the target's ring mustn't show through */
+  box-shadow: inset 0 0 0 2px var(--dragover-tab-group-color), 0 2px 10px rgba(0, 0, 0, 0.12) !important;
+}
+#tabbrowser-tabs[movingtab-group] tab-group[collapsed] > .tab-group-label-container > .tab-group-label[dragover-groupTarget] {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tab-group-color) 40%, transparent) !important;
+}
+
+/* The group editor (opens when a group is made, and on right-click of a label): a card like the right-click
+   menus, nearly opaque. Firefox's popups open upward from the bottom strip on their own. */
+.tab-group-editor-panel {
+  --uf-menu-accent: var(--lwt-tab-line-color, var(--uf-accent));
+  --panel-background-color: rgba(255, 255, 255, 0.94) !important;
+  --panel-text-color: var(--uf-text) !important;
+  --panel-border-color: rgba(20, 20, 50, 0.10) !important;
+  --panel-border-radius: 14px !important;
+  --panel-separator-color: rgba(20, 20, 50, 0.08) !important;
+  --panel-item-hover-bgcolor: color-mix(in srgb, var(--uf-menu-accent) 16%, transparent) !important;
+  --panel-item-active-bgcolor: color-mix(in srgb, var(--uf-menu-accent) 26%, transparent) !important;
+  --uf-field: rgba(20, 20, 50, 0.05);
+  --uf-field-border: rgba(20, 20, 50, 0.12);
+  font: 13px / 1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif !important;
+
+  @media (prefers-color-scheme: dark) {
+    --panel-background-color: rgba(38, 38, 54, 0.94) !important;
+    --panel-border-color: rgba(255, 255, 255, 0.10) !important;
+    --panel-separator-color: rgba(255, 255, 255, 0.08) !important;
+    --uf-field: rgba(255, 255, 255, 0.06);
+    --uf-field-border: rgba(255, 255, 255, 0.12);
+  }
+  @media not (-moz-platform: macos) {
+    --panel-shadow: 0 10px 30px rgba(20, 20, 60, 0.18), 0 1px 3px rgba(20, 20, 60, 0.10) !important;
+  }
+
+  #tab-group-name {
+    background: var(--uf-field) !important;
+    color: var(--uf-text) !important;
+    border: 1px solid var(--uf-field-border) !important;
+    border-radius: 8px !important;
+    padding: 7px 10px !important;
+    &:focus-visible {
+      border-color: transparent !important;
+      outline: 2px solid color-mix(in srgb, var(--uf-menu-accent) 70%, transparent) !important;
+      outline-offset: 0 !important;
+    }
+  }
+  /* Colour swatches: round, with a ring in their own colour when chosen */
+  .tab-group-editor-swatch {
+    width: 22px !important;
+    height: 22px !important;
+    padding: 2px !important;
+    border: 2px solid transparent !important;
+    border-radius: 50% !important;
+    transition: transform 120ms ease-out;
+    &:hover {
+      transform: scale(1.12);
+    }
+  }
+  input:checked + .tab-group-editor-swatch {
+    border-color: var(--tabgroup-swatch-color) !important;
+  }
+  .subviewbutton {
+    border-radius: 8px !important;
+  }
+}
 
 /* workspaces button */
 /* The add-on's workspace switcher in the bottom strip: one quiet pill with the workspace emoji and name. */
