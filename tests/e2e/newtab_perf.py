@@ -40,6 +40,7 @@ chrome("""
 const W = window.__uf = { ev: [] };
 gBrowser.tabContainer.addEventListener('TabOpen', (e) => W.ev.push(['open', Date.now(), e.target.getAttribute('usercontextid') || '0']));
 gBrowser.tabContainer.addEventListener('TabClose', (e) => W.ev.push(['close', Date.now(), e.target.getAttribute('usercontextid') || '0']));
+gBrowser.tabContainer.addEventListener('TabSelect', (e) => W.ev.push(['select', Date.now(), e.target.getAttribute('usercontextid') || '0']));
 Services.obs.addObserver({ observe(g) {
   if (String(g.documentURI?.spec).endsWith('home/home.html')) W.ev.push(['home', Date.now(), g.browsingContext?.top.embedderElement?.getAttribute('usercontextid') || '0']);
 } }, 'window-global-created');
@@ -56,9 +57,14 @@ def painted_at():
         except RuntimeError: pass
     return None
 
-def measure(label, expect_uc):
+def stop_background():
+    chrome("WebExtensionPolicy.getByID(arguments[0]).extension.terminateBackground({disableResetIdleForTest:true}).then(()=>done(1), e=>done(String(e)))", [ID], async_=True)
+    time.sleep(0.5)
+
+def measure(label, expect_uc, unload=False):
     rows = []
     for _ in range(N):
+        if unload: stop_background()
         chrome("window.__uf.ev.length = 0")
         m.ctx('chrome'); t0 = chrome("return Date.now()"); m.keys(META, 't')
         time.sleep(2)
@@ -69,13 +75,15 @@ def measure(label, expect_uc):
         rows.append({
             'open': sum(e[0] == 'open' for e in ev), 'close': sum(e[0] == 'close' for e in ev),
             'loads': len(homes), 'last_load': (homes[-1][1] - t0) if homes else None,
+            'closed': next((e[1] - t0 for e in ev if e[0] == 'close'), None),
+            'shown': next((e[1] - t0 for e in ev if e[0] == 'select' and e[2] == expect_uc), None),
             'painted': (fcp - t0) if fcp else None,
             'ok': final_uc == expect_uc,
         })
         chrome("gBrowser.removeTab(gBrowser.selectedTab)"); time.sleep(0.8)
     med = lambda k: statistics.median([r[k] for r in rows if r[k] is not None] or [-1])
     print(f"{label:>22}: TabOpen {med('open'):.0f}, TabClose {med('close'):.0f}, Home loads {med('loads'):.0f}, "
-          f"kept Home created {med('last_load'):.0f} ms, painted {med('painted'):.0f} ms after ⌘T (median of {N}); "
+          f"its tab selected {med('shown'):.0f} ms, kept Home created {med('last_load'):.0f} ms, throwaway closed {med('closed'):.0f} ms, painted {med('painted'):.0f} ms after ⌘T (median of {N}); "
           f"right container {sum(r['ok'] for r in rows)}/{N}")
     print('   raw painted ms:', [None if r['painted'] is None else int(r['painted']) for r in rows])
 
@@ -83,3 +91,4 @@ for _ in range(2): m.ctx('chrome'); m.keys(META, 't'); time.sleep(1); chrome("gB
 measure('Home (no container)', '0')
 bx(f"await browser.runtime.sendMessage({{type:'ws:switch', id:{work['id']!r}}}); return 1"); time.sleep(1.5)
 measure('Work (own container)', work['cookieStoreId'].split('-')[-1])
+measure('Work, event page asleep', work['cookieStoreId'].split('-')[-1], unload=True)
