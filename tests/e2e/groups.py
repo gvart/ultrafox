@@ -28,12 +28,11 @@ def until(js, ok, timeout=8, args=None):
         v = m.js(js, args)
         if ok(v) or time.time() > end: return v
         time.sleep(0.1)
-def steady(js, timeout=8):
-    """until() for a value that must be there and have stopped changing (a tab growing in, say)."""
-    last = [None]
-    def ok(v):
-        done = bool(v) and v == last[0]; last[0] = v; return done
-    return until(js, ok, timeout)
+def opened(*labels):
+    """Wait until these new tabs have loaded their titles and finished growing in. A tab starts at a few pixels wide
+    and its opening transition can start late under load, so neither a sleep nor a width that stops changing will do."""
+    ts = ', '.join(T(l) for l in labels)
+    return until(f"return [{ts}].every(t => t?.hasAttribute('fadein') && !t.getAnimations().length)", bool)
 def handles():
     h = m.cmd("WebDriver:GetWindowHandles"); return h.get("value", h) if isinstance(h, dict) else h
 def pointer(*acts):
@@ -238,8 +237,7 @@ check('…and unfolds again with every tab fully shown', wg == [False, [True, Tr
 m.js(P + f"""const g = {G('Reading')}; const a = gBrowser.addTab('data:text/html,<title>Temp A</title>a', {{triggeringPrincipal:P}});
 const b = gBrowser.addTab('data:text/html,<title>Temp B</title>b', {{triggeringPrincipal:P}}); g.addTabs([a, b]);""")
 # Aim at the close button once both new tabs have loaded and finished growing in (under load that takes a while).
-TEMP = f"const ts = [{T('Temp A')}, {T('Temp B')}]; return ts.every(t => t?.hasAttribute('fadein')) && ts.map(t => Math.round(t.getBoundingClientRect().width))"
-steady(TEMP)
+opened('Temp A', 'Temp B')
 x, y = m.js(f"const t = {T('Temp A')}; t.querySelector('.tab-close-button').style.opacity = 1; const r = t.querySelector('.tab-close-button').getBoundingClientRect(); return [Math.round(r.x+r.width/2), Math.round(r.y+r.height/2)]")
 pointer({"type": "pointerMove", "x": x, "y": y, "duration": 50}, {"type": "pause", "duration": 300},
         {"type": "pointerDown", "button": 0}, {"type": "pointerUp", "button": 0})
@@ -255,15 +253,14 @@ st = until(CLOSED('Temp B'), CLEAN)
 check('…and one closed inside a folded group', CLEAN(st), st)
 m.js(f"{G('Reading')}.collapsed = false"); time.sleep(0.5)
 m.js(P + "gBrowser.selectedTab = gBrowser.addTab('data:text/html,<title>Temp C</title>c', {triggeringPrincipal:P})")
-WIDTH = lambda label: f"const t = {T(label)}; return t && Math.round(t.getBoundingClientRect().width)"
-steady(WIDTH('Temp C'))
+opened('Temp C')
 m.js(f"{G('Reading')}.addTabs([{T('Temp C')}])"); time.sleep(0.4)
 m.js(f"{G('Reading')}.collapsed = true; gBrowser.removeTab({T('Temp C')}, {{animate: true}})")
 st = until(CLOSED('Temp C'), CLEAN)
 check('…and the active tab closed just as its group folds', CLEAN(st), st)
 m.js(f"{G('Reading')}.collapsed = false"); time.sleep(0.5)
 m.js(P + f"{G('Reading')}.addTabs([gBrowser.addTab('data:text/html,<title>Temp D</title>d', {{triggeringPrincipal:P}})])")
-steady(WIDTH('Temp D'))
+opened('Temp D')
 m.js(f"gBrowser.removeTab({T('Temp D')}, {{animate: true}}); {G('Reading')}.collapsed = true")
 st = until(CLOSED('Temp D'), CLEAN)
 check('…and a tab mid-way through closing when its group folds', CLEAN(st), st)
@@ -298,7 +295,7 @@ LABEL_W = "const g = gBrowser.tabGroups.find(g => g.label == arguments[0]); retu
 bx("return browser.runtime.sendMessage({type:'ws:create', name:'Work', icon:'💼'})")
 alt('2')
 m.js(P + "for (const n of ['Spec', 'Board']) gBrowser.addTab('data:text/html,<title>'+n+'</title>'+n, {triggeringPrincipal:P});")
-steady(f"const a = {T('Spec')}, b = {T('Board')}; return a && b && [a, b].map(t => Math.round(t.getBoundingClientRect().width))")
+opened('Spec', 'Board')
 m.js(f"gBrowser.selectedTab = {T('Board')}"); time.sleep(0.3)
 drag(T('Board'), T('Spec'), 0.5, cue, group=True)
 # The editor takes focus once it has finished opening (popupshown); keys typed before that are lost, in Firefox as for a user.
