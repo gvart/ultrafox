@@ -266,7 +266,8 @@ m.keys('e', 'x', 'a', 'm')
 SUBS = "return [...document.querySelectorAll('.result .subtitle')].map(e=>e.textContent).filter(s=>s.includes('example'))"
 tabsubs = until(lambda: m.js(SUBS), lambda t: any(s.startswith('💼 Work · ') for s in t))
 check('Spotlight lists other workspaces\' tabs labelled with the workspace, after the current ones',
-      any(s.startswith('💼 Work · ') for s in tabsubs) and not tabsubs[0].startswith('💼'), tabsubs)
+      any(s.startswith('💼 Work · ') for s in tabsubs) and not tabsubs[0].startswith('💼'),
+      [tabsubs, m.js("return [document.getElementById('q').value, ...[...document.querySelectorAll('.result')].map(r => r.innerText.replace(/\\s+/g, ' '))]")])
 m.cmd("WebDriver:SwitchToParentFrame"); chrome_shot('spotlight-tabs')
 to_spotlight()
 m.js("const q=document.getElementById('q'); q.value='w: '; q.dispatchEvent(new Event('input'))")
