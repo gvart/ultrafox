@@ -173,7 +173,6 @@
 }
 
 /* Quiet toolbar: buttons appear only when useful or on hover */
-#back-button[disabled="true"],
 #forward-button[disabled="true"],
 #identity-icon-label {
   display: none !important;
