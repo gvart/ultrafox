@@ -180,17 +180,13 @@
 }
 #nav-bar #unified-extensions-button,
 #nav-bar #PanelUI-button,
-#nav-bar #downloads-button:not([attention]),
-#nav-bar #reload-button,
-#nav-bar #stop-button {
+#nav-bar #downloads-button:not([attention]) {
   opacity: 0;
   transition: opacity 160ms ease;
 }
 #nav-bar:hover #unified-extensions-button,
 #nav-bar:hover #PanelUI-button,
 #nav-bar:hover #downloads-button,
-#nav-bar:hover #reload-button,
-#nav-bar:hover #stop-button,
 #nav-bar :is(#unified-extensions-button, #PanelUI-button)[open] {
   opacity: 1;
 }
@@ -407,10 +403,10 @@
     display: none !important;
   }
 }
-/* Things done with the keyboard anyway (⌘C, ⌘Z, ⌘D, ⌘S…). Back, Forward and Reload always stay. */
+/* Things done with the keyboard anyway (⌘Z, ⌘X, ⌘V, ⌘D, ⌘S…). Back, Forward, Reload and Copy always stay. */
 @media not -moz-pref("ultrafox.menu.keyboard") {
   #context-bookmarkpage, #context-savepage, #context-take-screenshot,
-  #context-undo, #context-redo, #context-cut, #context-copy, #context-paste, #context-paste-no-formatting,
+  #context-undo, #context-redo, #context-cut, #context-paste, #context-paste-no-formatting,
   #context-delete, #context-selectall, #context-print-selection {
     display: none !important;
   }
